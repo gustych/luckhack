@@ -18,6 +18,8 @@ services:
     build: ./landing
     expose:
       - "3000"
+    volumes:
+      - waitlist_data:/app/data
     restart: unless-stopped
 
   tui:
@@ -29,3 +31,4 @@ services:
 volumes:
   caddy_data: {}
   caddy_config: {}
+  waitlist_data: {}
