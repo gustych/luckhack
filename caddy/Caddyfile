@@ -1,0 +1,7 @@
+demo.luckhack.ch {
+  reverse_proxy landing:3000
+}
+
+tui.demo.luckhack.ch {
+  reverse_proxy tui:80
+}

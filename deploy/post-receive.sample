@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Branch to deploy
+BRANCH="main"
+
+# Paths on the VPS
+GIT_DIR="/opt/luckhack.git"
+WORK_TREE="/opt/luckhack"
+
+while read -r oldrev newrev ref; do
+  if [ "$ref" != "refs/heads/$BRANCH" ]; then
+    echo "Skipping ref $ref (only deploy $BRANCH)"
+    continue
+  fi
+
+  echo "Deploying $BRANCH to $WORK_TREE"
+  mkdir -p "$WORK_TREE"
+
+  # Check out the pushed branch into the work tree
+  git --work-tree="$WORK_TREE" --git-dir="$GIT_DIR" checkout -f "$BRANCH"
+
+  cd "$WORK_TREE"
+
+  # Build and restart the stack
+  docker compose pull || true
+  docker compose build
+  docker compose up -d
+done
