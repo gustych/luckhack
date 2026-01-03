@@ -32,6 +32,7 @@ services:
     build: ./ssh-server
     ports:
       - "2222:2222"
+      - "8443:2222"
     volumes:
       - ssh_hostkeys:/app/.ssh
     restart: unless-stopped
