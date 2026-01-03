@@ -1,0 +1,666 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>LuckHack UI Mock — Terminal / Hacker</title>
+    <style>
+      :root {
+        --bg: #060a07;
+        --panel: rgba(17, 33, 24, 0.55);
+        --border: rgba(72, 255, 161, 0.22);
+        --text: rgba(208, 255, 227, 0.92);
+        --muted: rgba(208, 255, 227, 0.62);
+        --accent: #48ffa1;
+        --accent-2: #46d4ff;
+        --warn: #ffd166;
+        --bad: #ff4d6d;
+        --shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
+        --radius: 14px;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        height: 100%;
+      }
+
+      body {
+        margin: 0;
+        background: radial-gradient(900px 450px at 10% 0%, rgba(72, 255, 161, 0.12), transparent 55%),
+          radial-gradient(900px 450px at 90% 0%, rgba(70, 212, 255, 0.12), transparent 55%),
+          linear-gradient(180deg, rgba(0, 0, 0, 0.6), transparent 40%),
+          repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.02), rgba(255, 255, 255, 0.02) 1px, transparent 1px, transparent 4px),
+          var(--bg);
+        color: var(--text);
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .wrap {
+        height: 100%;
+        display: grid;
+        grid-template-rows: auto 1fr;
+      }
+
+      .top {
+        border-bottom: 1px solid var(--border);
+        background: rgba(6, 10, 7, 0.7);
+        backdrop-filter: blur(12px);
+      }
+
+      .top-inner {
+        max-width: 1240px;
+        margin: 0 auto;
+        padding: 14px 18px;
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 14px;
+        align-items: center;
+      }
+
+      .brand {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+      }
+
+      .sig {
+        width: 10px;
+        height: 10px;
+        border-radius: 3px;
+        background: var(--accent);
+        box-shadow: 0 0 0 4px rgba(72, 255, 161, 0.14), 0 0 28px rgba(72, 255, 161, 0.35);
+      }
+
+      .brand h1 {
+        font-size: 14px;
+        margin: 0;
+        letter-spacing: 0.2px;
+      }
+
+      .brand small {
+        display: block;
+        margin-top: 3px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      .hud {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        justify-content: flex-end;
+      }
+
+      .chip {
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        padding: 7px 10px;
+        background: rgba(17, 33, 24, 0.35);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+        color: var(--text);
+      }
+
+      .chip b {
+        color: var(--accent);
+        font-weight: 700;
+      }
+
+      .layout {
+        max-width: 1240px;
+        margin: 0 auto;
+        padding: 16px 18px 24px;
+        display: grid;
+        grid-template-columns: 300px 1fr;
+        gap: 14px;
+      }
+
+      .panel {
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background: var(--panel);
+        box-shadow: var(--shadow);
+        overflow: hidden;
+      }
+
+      .menu {
+        padding: 12px;
+      }
+
+      .menu .title {
+        color: var(--muted);
+        font-size: 12px;
+        margin: 6px 8px 10px;
+      }
+
+      .menu button {
+        width: 100%;
+        text-align: left;
+        padding: 10px 12px;
+        border: 1px solid transparent;
+        border-radius: 12px;
+        background: transparent;
+        color: var(--text);
+        cursor: pointer;
+      }
+
+      .menu button:hover {
+        background: rgba(72, 255, 161, 0.08);
+      }
+
+      .menu button[aria-current="page"] {
+        border-color: rgba(72, 255, 161, 0.35);
+        background: linear-gradient(135deg, rgba(72, 255, 161, 0.14), rgba(70, 212, 255, 0.08));
+      }
+
+      .menu .hint {
+        margin: 10px 8px 0;
+        color: var(--muted);
+        font-size: 12px;
+        line-height: 1.5;
+      }
+
+      .main {
+        padding: 0;
+      }
+
+      .terminal {
+        padding: 14px;
+      }
+
+      .line {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 10px;
+        align-items: start;
+        margin-bottom: 10px;
+      }
+
+      .prompt {
+        color: var(--accent);
+      }
+
+      .cmd {
+        color: var(--text);
+      }
+
+      .cmd .muted {
+        color: var(--muted);
+      }
+
+      .box {
+        margin: 12px 0;
+        border: 1px dashed rgba(72, 255, 161, 0.35);
+        border-radius: 12px;
+        padding: 12px;
+        background: rgba(0, 0, 0, 0.2);
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+
+      .proto {
+        border: 1px solid rgba(72, 255, 161, 0.18);
+        border-radius: 12px;
+        padding: 10px;
+        background: rgba(0, 0, 0, 0.18);
+      }
+
+      .proto b {
+        color: var(--accent-2);
+      }
+
+      .proto .k {
+        margin-top: 6px;
+        color: var(--muted);
+        font-size: 12px;
+        line-height: 1.5;
+      }
+
+      .btnrow {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-top: 10px;
+      }
+
+      .btn {
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 8px 10px;
+        background: rgba(17, 33, 24, 0.45);
+        color: var(--text);
+        cursor: pointer;
+      }
+
+      .btn.primary {
+        border-color: rgba(72, 255, 161, 0.45);
+        background: linear-gradient(135deg, rgba(72, 255, 161, 0.2), rgba(70, 212, 255, 0.1));
+      }
+
+      .table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 10px;
+      }
+
+      .table th,
+      .table td {
+        text-align: left;
+        padding: 8px 6px;
+        border-bottom: 1px solid rgba(72, 255, 161, 0.12);
+        font-size: 12px;
+      }
+
+      .table th {
+        color: var(--muted);
+        font-weight: 700;
+      }
+
+      .view {
+        display: none;
+      }
+
+      .view.active {
+        display: block;
+      }
+
+      .warn {
+        color: var(--warn);
+      }
+
+      .ok {
+        color: var(--accent);
+      }
+
+      @media (max-width: 980px) {
+        .layout {
+          grid-template-columns: 1fr;
+        }
+        .grid {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="top">
+        <div class="top-inner">
+          <div class="brand">
+            <div class="sig" aria-hidden="true"></div>
+            <div>
+              <h1>LuckHack // OPEN_ARENA</h1>
+              <small>epoch=<span id="epoch">3</span>/6 • tie_breakers=forecast_score,cost,mt_remaining</small>
+            </div>
+          </div>
+          <div class="hud">
+            <div class="chip"><b>PHASE</b>=<span id="phase">FORECAST</span> <span class="warn" id="countdown">12:18</span></div>
+            <div class="chip"><b>AT</b>=75 <span class="muted">(access)</span></div>
+            <div class="chip"><b>MT</b>=120 <span class="muted">(capabilities + tie)</span></div>
+            <div class="chip"><b>GAS</b>=0.018</div>
+            <div class="chip"><b>SCORE</b>=4982</div>
+          </div>
+        </div>
+      </header>
+
+      <div class="layout">
+        <aside class="panel menu">
+          <div class="title">COMMANDS</div>
+          <button type="button" data-view="arena" aria-current="page">arena.status</button>
+          <button type="button" data-view="forecast">forecast.submit</button>
+          <button type="button" data-view="market">market.bid</button>
+          <button type="button" data-view="bounties">bounties.scan</button>
+          <button type="button" data-view="duels">duels.queue</button>
+          <button type="button" data-view="leaderboard">leaderboard.tail</button>
+          <button type="button" data-view="settlement">settlement.report</button>
+
+          <div class="hint">
+            NOTES:
+            <ul>
+              <li>MT ≠ score (only capabilities)</li>
+              <li>MT is a last tie-breaker</li>
+              <li>1 wallet/team, rate-limits enforced</li>
+            </ul>
+          </div>
+        </aside>
+
+        <main class="panel main">
+          <div class="terminal">
+            <div class="view active" id="view-arena">
+              <div class="line">
+                <div class="prompt">wallet@luckhack:</div>
+                <div class="cmd">arena.status <span class="muted">--show protocols --show ev --show risk</span></div>
+              </div>
+
+              <div class="box">
+                <div class="grid">
+                  <div class="proto">
+                    <div><b>DEX/DriftSwap</b> <span class="muted">sig=MED</span></div>
+                    <div class="k">ev_next=+180 ±95 • cost≈0.002 • hypothesis=diminishing_returns</div>
+                    <div class="btnrow">
+                      <button class="btn primary" type="button">actions.open</button>
+                      <button class="btn" type="button">data.tail</button>
+                    </div>
+                  </div>
+                  <div class="proto">
+                    <div><b>LEND/VaultLend</b> <span class="muted">sig=HIGH</span></div>
+                    <div class="k">ev_next=+240 ±70 • cost≈0.003 • hypothesis=retention_weighted</div>
+                    <div class="btnrow">
+                      <button class="btn primary" type="button">actions.open</button>
+                      <button class="btn" type="button">data.tail</button>
+                    </div>
+                  </div>
+                  <div class="proto">
+                    <div><b>BRIDGE/HopGate</b> <span class="muted">sig=LOW</span></div>
+                    <div class="k">ev_next=+90 ±120 • cost≈0.001 • hypothesis=snapshot_threshold</div>
+                    <div class="btnrow">
+                      <button class="btn primary" type="button">actions.open</button>
+                      <button class="btn" type="button">data.tail</button>
+                    </div>
+                  </div>
+                  <div class="proto">
+                    <div><b>NFT/MintPark</b> <span class="muted">sig=MED</span></div>
+                    <div class="k">ev_next=+140 ±80 • cost≈0.002 • hypothesis=diversity_bonus</div>
+                    <div class="btnrow">
+                      <button class="btn primary" type="button">actions.open</button>
+                      <button class="btn" type="button">data.tail</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="line">
+                <div class="prompt">hint:</div>
+                <div class="cmd">
+                  In forecast phase, submit uncertainty honestly. Overconfidence reduces ForecastScore. Tie-breakers:
+                  <span class="ok">ForecastScore</span> → Cost → MT remaining
+                </div>
+              </div>
+            </div>
+
+            <div class="view" id="view-forecast">
+              <div class="line">
+                <div class="prompt">wallet@luckhack:</div>
+                <div class="cmd">forecast.submit <span class="muted">--epoch 3 --protocol all</span></div>
+              </div>
+              <div class="box">
+                <div class="line">
+                  <div class="prompt">input:</div>
+                  <div class="cmd">DriftSwap ev=180 sd=95</div>
+                </div>
+                <div class="line">
+                  <div class="prompt">input:</div>
+                  <div class="cmd">VaultLend ev=240 sd=70</div>
+                </div>
+                <div class="line">
+                  <div class="prompt">input:</div>
+                  <div class="cmd">HopGate ev=90 sd=120</div>
+                </div>
+                <div class="line">
+                  <div class="prompt">input:</div>
+                  <div class="cmd">MintPark ev=140 sd=80</div>
+                </div>
+                <div class="btnrow">
+                  <button class="btn primary" type="button">submit</button>
+                  <button class="btn" type="button">dry_run</button>
+                </div>
+              </div>
+              <div class="line">
+                <div class="prompt">note:</div>
+                <div class="cmd">ForecastScore rewards calibration. If you’re unsure: widen sd.</div>
+              </div>
+            </div>
+
+            <div class="view" id="view-market">
+              <div class="line">
+                <div class="prompt">wallet@luckhack:</div>
+                <div class="cmd">market.bid <span class="muted">--currency MT --format sealed_uniform_price</span></div>
+              </div>
+              <div class="box">
+                <table class="table">
+                  <thead>
+                    <tr>
+                      <th>item</th>
+                      <th>supply</th>
+                      <th>cap</th>
+                      <th>indicative</th>
+                      <th>your_bid</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>OracleQuerySlot(epoch=3)</td>
+                      <td>10</td>
+                      <td>1/team</td>
+                      <td>~18 MT</td>
+                      <td>22 MT</td>
+                    </tr>
+                    <tr>
+                      <td>HighSignalHint(epoch=3)</td>
+                      <td>20</td>
+                      <td>2/team</td>
+                      <td>~7 MT</td>
+                      <td>9 MT</td>
+                    </tr>
+                    <tr>
+                      <td>ProtocolUnlock(rare)</td>
+                      <td>3</td>
+                      <td>1/team</td>
+                      <td>~35 MT</td>
+                      <td>—</td>
+                    </tr>
+                  </tbody>
+                </table>
+                <div class="line" style="margin-top: 10px">
+                  <div class="prompt">tip:</div>
+                  <div class="cmd">Per-team caps prevent whales; bids are private until settlement.</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="view" id="view-bounties">
+              <div class="line">
+                <div class="prompt">wallet@luckhack:</div>
+                <div class="cmd">bounties.scan <span class="muted">--epoch 3 --pool 1000MT</span></div>
+              </div>
+              <div class="box">
+                <table class="table">
+                  <thead>
+                    <tr>
+                      <th>bounty</th>
+                      <th>payout</th>
+                      <th>status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>Calibration(epoch=3)</td>
+                      <td>250 MT</td>
+                      <td>rank=#4</td>
+                    </tr>
+                    <tr>
+                      <td>Discovery(HopGate_snapshot_bucket)</td>
+                      <td>200 MT</td>
+                      <td>open</td>
+                    </tr>
+                    <tr>
+                      <td>Efficiency(Δscore/Δcost)</td>
+                      <td>150 MT</td>
+                      <td>rank=#2</td>
+                    </tr>
+                    <tr>
+                      <td>Twist(post_epoch_4)</td>
+                      <td>400 MT</td>
+                      <td>locked</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="view" id="view-duels">
+              <div class="line">
+                <div class="prompt">wallet@luckhack:</div>
+                <div class="cmd">duels.queue <span class="muted">--entry 10MT --matchmaking on</span></div>
+              </div>
+              <div class="box">
+                <div class="line">
+                  <div class="prompt">design:</div>
+                  <div class="cmd">MT entry is burned; duel pool pays winners. No MT transfer between teams.</div>
+                </div>
+                <div class="line">
+                  <div class="prompt">cap:</div>
+                  <div class="cmd">max_duels_per_team=3/event</div>
+                </div>
+                <div class="btnrow">
+                  <button class="btn primary" type="button">join_queue</button>
+                  <button class="btn" type="button">view_rules</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="view" id="view-leaderboard">
+              <div class="line">
+                <div class="prompt">wallet@luckhack:</div>
+                <div class="cmd">leaderboard.tail <span class="muted">--top 5 --fields score,game,forecast,cost,mt</span></div>
+              </div>
+              <div class="box">
+                <table class="table">
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>team</th>
+                      <th>combined</th>
+                      <th>game</th>
+                      <th>forecast</th>
+                      <th>cost</th>
+                      <th>mt</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>1</td>
+                      <td>BayesBandits</td>
+                      <td>5320</td>
+                      <td>4980</td>
+                      <td>+340</td>
+                      <td>0.021</td>
+                      <td>88</td>
+                    </tr>
+                    <tr>
+                      <td>2</td>
+                      <td>QuantGarden</td>
+                      <td>5118</td>
+                      <td>4850</td>
+                      <td>+268</td>
+                      <td>0.019</td>
+                      <td>142</td>
+                    </tr>
+                    <tr>
+                      <td>3</td>
+                      <td>you(0x7f…c2a1)</td>
+                      <td>4982</td>
+                      <td>4760</td>
+                      <td>+222</td>
+                      <td>0.018</td>
+                      <td>120</td>
+                    </tr>
+                  </tbody>
+                </table>
+                <div class="line" style="margin-top: 10px">
+                  <div class="prompt">ties:</div>
+                  <div class="cmd"><span class="ok">ForecastScore</span> → lower Cost → higher MT remaining</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="view" id="view-settlement">
+              <div class="line">
+                <div class="prompt">wallet@luckhack:</div>
+                <div class="cmd">settlement.report <span class="muted">--epoch 2</span></div>
+              </div>
+              <div class="box">
+                <div class="line">
+                  <div class="prompt">points:</div>
+                  <div class="cmd">VaultLend=+280 • DriftSwap=+210 • MintPark=+122 • total=+612</div>
+                </div>
+                <div class="line">
+                  <div class="prompt">calib:</div>
+                  <div class="cmd">DriftSwap forecast=180±80 actual=210 <span class="ok">OK</span></div>
+                </div>
+                <div class="line">
+                  <div class="prompt">calib:</div>
+                  <div class="cmd">VaultLend forecast=260±40 actual=280 <span class="warn">slightly underconfident</span></div>
+                </div>
+                <div class="btnrow">
+                  <button class="btn primary" type="button">next_epoch</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="line">
+              <div class="prompt">status:</div>
+              <div class="cmd muted">ui_mock=terminal • everything auto-scored • no pitch-deck judging</div>
+            </div>
+          </div>
+        </main>
+      </div>
+    </div>
+
+    <script>
+      const menuButtons = Array.from(document.querySelectorAll(".menu button[data-view]"));
+      const views = new Map(
+        Array.from(document.querySelectorAll(".view")).map((el) => [el.id.replace("view-", ""), el])
+      );
+
+      function setView(key) {
+        menuButtons.forEach((b) => b.setAttribute("aria-current", b.dataset.view === key ? "page" : "false"));
+        views.forEach((v, k) => v.classList.toggle("active", k === key));
+      }
+
+      menuButtons.forEach((btn) => btn.addEventListener("click", () => setView(btn.dataset.view)));
+
+      const phases = [
+        { name: "FORECAST", seconds: 12 * 60 + 18 },
+        { name: "ACTION", seconds: 18 * 60 + 0 },
+        { name: "SETTLE", seconds: 4 * 60 + 0 },
+      ];
+
+      let phaseIndex = 0;
+      let remaining = phases[0].seconds;
+      const phaseEl = document.getElementById("phase");
+      const countdownEl = document.getElementById("countdown");
+
+      function fmt(s) {
+        const m = Math.floor(s / 60);
+        const r = s % 60;
+        return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+      }
+
+      function syncPhaseUI() {
+        phaseEl.textContent = phases[phaseIndex].name;
+      }
+
+      syncPhaseUI();
+      countdownEl.textContent = fmt(remaining);
+
+      setInterval(() => {
+        remaining -= 1;
+        if (remaining <= 0) {
+          phaseIndex = (phaseIndex + 1) % phases.length;
+          remaining = phases[phaseIndex].seconds;
+          syncPhaseUI();
+        }
+        countdownEl.textContent = fmt(remaining);
+      }, 1000);
+    </script>
+  </body>
+</html>

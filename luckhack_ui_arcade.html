@@ -1,0 +1,767 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>LuckHack UI Mock — Arcade / Game</title>
+    <style>
+      :root {
+        --bg1: #0b0526;
+        --bg2: #040012;
+        --panel: rgba(255, 255, 255, 0.06);
+        --border: rgba(255, 255, 255, 0.16);
+        --text: rgba(255, 255, 255, 0.92);
+        --muted: rgba(255, 255, 255, 0.66);
+        --neon-pink: #ff4dff;
+        --neon-cyan: #21d7ff;
+        --neon-lime: #51ff7a;
+        --neon-yellow: #ffe66d;
+        --shadow: 0 22px 70px rgba(0, 0, 0, 0.6);
+        --radius: 18px;
+        --font: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        height: 100%;
+      }
+
+      body {
+        margin: 0;
+        font-family: var(--font);
+        color: var(--text);
+        background: radial-gradient(900px 500px at 15% 0%, rgba(255, 77, 255, 0.18), transparent 55%),
+          radial-gradient(900px 500px at 85% 0%, rgba(33, 215, 255, 0.18), transparent 55%),
+          radial-gradient(700px 500px at 50% 100%, rgba(81, 255, 122, 0.12), transparent 60%),
+          linear-gradient(180deg, var(--bg1), var(--bg2));
+        overflow-x: hidden;
+      }
+
+      .scanlines::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        background: repeating-linear-gradient(
+          0deg,
+          rgba(255, 255, 255, 0.02),
+          rgba(255, 255, 255, 0.02) 1px,
+          transparent 1px,
+          transparent 5px
+        );
+        mix-blend-mode: overlay;
+        opacity: 0.45;
+      }
+
+      .app {
+        height: 100%;
+        display: grid;
+        grid-template-rows: auto 1fr;
+      }
+
+      .topbar {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        background: rgba(4, 0, 18, 0.72);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+        backdrop-filter: blur(14px);
+      }
+
+      .topbar-inner {
+        max-width: 1240px;
+        margin: 0 auto;
+        padding: 14px 18px;
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 14px;
+        align-items: center;
+      }
+
+      .brand {
+        display: grid;
+        gap: 4px;
+      }
+
+      .brand h1 {
+        margin: 0;
+        font-size: 16px;
+        letter-spacing: 0.6px;
+        text-transform: uppercase;
+      }
+
+      .brand small {
+        color: var(--muted);
+        letter-spacing: 0.2px;
+      }
+
+      .hud {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 10px;
+      }
+
+      .hud .pill {
+        padding: 8px 10px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: rgba(255, 255, 255, 0.04);
+        box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .hud b {
+        font-weight: 800;
+      }
+
+      .hud .phase {
+        border-color: rgba(255, 230, 109, 0.35);
+        box-shadow: 0 0 0 4px rgba(255, 230, 109, 0.08), 0 18px 50px rgba(0, 0, 0, 0.45);
+      }
+
+      .hud .score {
+        border-color: rgba(33, 215, 255, 0.35);
+      }
+
+      .layout {
+        max-width: 1240px;
+        margin: 0 auto;
+        padding: 16px 18px 24px;
+        display: grid;
+        grid-template-columns: 260px 1fr 340px;
+        gap: 14px;
+      }
+
+      .panel {
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background: var(--panel);
+        box-shadow: var(--shadow);
+      }
+
+      .nav {
+        padding: 12px;
+      }
+
+      .nav h3 {
+        margin: 6px 8px 10px;
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+        color: var(--muted);
+      }
+
+      .nav button {
+        width: 100%;
+        text-align: left;
+        padding: 10px 12px;
+        border-radius: 14px;
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--text);
+        cursor: pointer;
+        font: inherit;
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        align-items: center;
+      }
+
+      .nav button:hover {
+        background: rgba(255, 255, 255, 0.05);
+      }
+
+      .nav button[aria-current="page"] {
+        border-color: rgba(255, 77, 255, 0.45);
+        background: linear-gradient(135deg, rgba(255, 77, 255, 0.16), rgba(33, 215, 255, 0.12));
+      }
+
+      .tag {
+        font-size: 12px;
+        color: var(--muted);
+      }
+
+      .main {
+        padding: 14px;
+      }
+
+      .title-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: end;
+        gap: 10px;
+        margin-bottom: 12px;
+      }
+
+      .title-row h2 {
+        margin: 0;
+        font-size: 18px;
+        letter-spacing: 0.3px;
+      }
+
+      .title-row p {
+        margin: 4px 0 0;
+        color: var(--muted);
+        font-size: 12px;
+        line-height: 1.4;
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+      }
+
+      .card {
+        border-radius: 16px;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        background: rgba(0, 0, 0, 0.18);
+        padding: 12px;
+        position: relative;
+        overflow: hidden;
+      }
+
+      .card::after {
+        content: "";
+        position: absolute;
+        inset: -2px;
+        background: radial-gradient(300px 160px at 20% 0%, rgba(255, 77, 255, 0.22), transparent 60%),
+          radial-gradient(300px 160px at 90% 0%, rgba(33, 215, 255, 0.18), transparent 60%);
+        opacity: 0.35;
+        pointer-events: none;
+      }
+
+      .card > * {
+        position: relative;
+        z-index: 1;
+      }
+
+      .card strong {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        font-size: 13px;
+        letter-spacing: 0.2px;
+      }
+
+      .card strong span {
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 700;
+      }
+
+      .meter {
+        margin-top: 10px;
+        height: 10px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.1);
+        overflow: hidden;
+      }
+
+      .meter i {
+        display: block;
+        height: 100%;
+        width: var(--w, 60%);
+        background: linear-gradient(90deg, var(--neon-lime), var(--neon-cyan));
+        border-radius: 999px;
+        box-shadow: 0 0 18px rgba(33, 215, 255, 0.35);
+      }
+
+      .kpis {
+        margin-top: 10px;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+      }
+
+      .kpi {
+        border-radius: 14px;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        background: rgba(255, 255, 255, 0.04);
+        padding: 8px 10px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .kpi small {
+        display: block;
+        color: var(--muted);
+        font-size: 11px;
+      }
+
+      .kpi b {
+        display: block;
+        margin-top: 2px;
+        font-size: 13px;
+      }
+
+      .btnrow {
+        margin-top: 10px;
+        display: flex;
+        gap: 10px;
+      }
+
+      .btn {
+        flex: 1;
+        padding: 10px 12px;
+        border-radius: 14px;
+        border: 1px solid rgba(33, 215, 255, 0.35);
+        background: rgba(33, 215, 255, 0.08);
+        color: var(--text);
+        cursor: pointer;
+        font-weight: 700;
+        letter-spacing: 0.2px;
+      }
+
+      .btn.alt {
+        border-color: rgba(255, 77, 255, 0.35);
+        background: rgba(255, 77, 255, 0.08);
+      }
+
+      .side {
+        padding: 14px;
+        display: grid;
+        gap: 12px;
+      }
+
+      .side .box {
+        border-radius: 16px;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        background: rgba(0, 0, 0, 0.18);
+        padding: 12px;
+      }
+
+      .side .box h3 {
+        margin: 0;
+        font-size: 13px;
+        letter-spacing: 0.2px;
+      }
+
+      .side .box p {
+        margin: 8px 0 0;
+        color: var(--muted);
+        font-size: 12px;
+        line-height: 1.5;
+      }
+
+      .table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 10px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .table th,
+      .table td {
+        padding: 8px 6px;
+        text-align: left;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        font-size: 12px;
+      }
+
+      .table th {
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+        font-size: 11px;
+      }
+
+      .view {
+        display: none;
+      }
+
+      .view.active {
+        display: block;
+      }
+
+      @media (max-width: 1100px) {
+        .layout {
+          grid-template-columns: 240px 1fr;
+        }
+        .side {
+          grid-column: 1 / -1;
+        }
+      }
+
+      @media (max-width: 860px) {
+        .layout {
+          grid-template-columns: 1fr;
+        }
+        .grid {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body class="scanlines">
+    <div class="app">
+      <header class="topbar">
+        <div class="topbar-inner">
+          <div class="brand">
+            <h1>LuckHack: Arcade Arena</h1>
+            <small>Epoch <span id="epoch">3</span>/6 • Tie-breakers: ForecastScore → Cost → MT remaining • MT isn’t score</small>
+          </div>
+          <div class="hud">
+            <div class="pill phase"><b id="phase">FORECAST</b> <span id="countdown">12:18</span></div>
+            <div class="pill"><b>AT</b> 75 <span style="color: var(--muted)">(entry/skip)</span></div>
+            <div class="pill"><b>MT</b> 120 <span style="color: var(--muted)">(spend/tie)</span></div>
+            <div class="pill"><b>GAS</b> 0.018</div>
+            <div class="pill score"><b>SCORE</b> 4982</div>
+          </div>
+        </div>
+      </header>
+
+      <div class="layout">
+        <aside class="panel nav">
+          <h3>Modes</h3>
+          <button type="button" data-view="arena" aria-current="page">Arena <span class="tag">protocol map</span></button>
+          <button type="button" data-view="forecast">Forecast <span class="tag">checkpoint</span></button>
+          <button type="button" data-view="market">Market <span class="tag">auctions</span></button>
+          <button type="button" data-view="bounties">Bounties <span class="tag">MT pools</span></button>
+          <button type="button" data-view="duels">Duels <span class="tag">PvP</span></button>
+          <button type="button" data-view="leaderboard">Leaderboard <span class="tag">live</span></button>
+          <h3>Rule of play</h3>
+          <div style="padding: 0 10px 10px; color: var(--muted); font-size: 12px; line-height: 1.5">
+            1 wallet/team. MT buys info/tools and breaks ties, but never adds to score.
+          </div>
+        </aside>
+
+        <main class="panel main">
+          <div class="view active" id="view-arena">
+            <div class="title-row">
+              <div>
+                <h2>Protocol Map</h2>
+                <p>Pick your quest. Cards show EV + uncertainty (bandit brain, arcade heart).</p>
+              </div>
+              <div style="color: var(--muted); font-variant-numeric: tabular-nums">Wallet: 0x7f…c2a1</div>
+            </div>
+            <div class="grid">
+              <div class="card">
+                <strong>DEX: DriftSwap <span>signal: MED</span></strong>
+                <div class="kpis">
+                  <div class="kpi"><small>EV (next)</small><b>+180</b></div>
+                  <div class="kpi"><small>Uncertainty</small><b>±95</b></div>
+                  <div class="kpi"><small>Cost est.</small><b>0.002</b></div>
+                </div>
+                <div class="meter"><i style="--w: 58%"></i></div>
+                <div class="btnrow">
+                  <button class="btn" type="button">PLAY</button>
+                  <button class="btn alt" type="button">DATA</button>
+                </div>
+              </div>
+              <div class="card">
+                <strong>Lending: VaultLend <span>signal: HIGH</span></strong>
+                <div class="kpis">
+                  <div class="kpi"><small>EV (next)</small><b>+240</b></div>
+                  <div class="kpi"><small>Uncertainty</small><b>±70</b></div>
+                  <div class="kpi"><small>Cost est.</small><b>0.003</b></div>
+                </div>
+                <div class="meter"><i style="--w: 72%"></i></div>
+                <div class="btnrow">
+                  <button class="btn" type="button">PLAY</button>
+                  <button class="btn alt" type="button">DATA</button>
+                </div>
+              </div>
+              <div class="card">
+                <strong>Bridge: HopGate <span>signal: LOW</span></strong>
+                <div class="kpis">
+                  <div class="kpi"><small>EV (next)</small><b>+90</b></div>
+                  <div class="kpi"><small>Uncertainty</small><b>±120</b></div>
+                  <div class="kpi"><small>Cost est.</small><b>0.001</b></div>
+                </div>
+                <div class="meter"><i style="--w: 42%"></i></div>
+                <div class="btnrow">
+                  <button class="btn" type="button">PLAY</button>
+                  <button class="btn alt" type="button">DATA</button>
+                </div>
+              </div>
+              <div class="card">
+                <strong>NFT: MintPark <span>signal: MED</span></strong>
+                <div class="kpis">
+                  <div class="kpi"><small>EV (next)</small><b>+140</b></div>
+                  <div class="kpi"><small>Uncertainty</small><b>±80</b></div>
+                  <div class="kpi"><small>Cost est.</small><b>0.002</b></div>
+                </div>
+                <div class="meter"><i style="--w: 55%"></i></div>
+                <div class="btnrow">
+                  <button class="btn" type="button">PLAY</button>
+                  <button class="btn alt" type="button">DATA</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="view" id="view-forecast">
+            <div class="title-row">
+              <div>
+                <h2>Forecast Checkpoint</h2>
+                <p>Lock predictions before you act. Proper scoring makes honesty powerful.</p>
+              </div>
+              <button class="btn" type="button">SUBMIT</button>
+            </div>
+            <div class="card">
+              <strong>Quick forecast form <span>required</span></strong>
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>Protocol</th>
+                    <th>EV</th>
+                    <th>±</th>
+                    <th>Notes</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>DriftSwap</td>
+                    <td>180</td>
+                    <td>95</td>
+                    <td style="color: var(--muted)">diminishing returns?</td>
+                  </tr>
+                  <tr>
+                    <td>VaultLend</td>
+                    <td>240</td>
+                    <td>70</td>
+                    <td style="color: var(--muted)">retention weight</td>
+                  </tr>
+                  <tr>
+                    <td>HopGate</td>
+                    <td>90</td>
+                    <td>120</td>
+                    <td style="color: var(--muted)">snapshot threshold</td>
+                  </tr>
+                  <tr>
+                    <td>MintPark</td>
+                    <td>140</td>
+                    <td>80</td>
+                    <td style="color: var(--muted)">diversity bonus</td>
+                  </tr>
+                </tbody>
+              </table>
+              <p style="margin: 10px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5">
+                Tie-breakers: ForecastScore → Cost → MT remaining. MT breaks ties, but never adds to score.
+              </p>
+            </div>
+          </div>
+
+          <div class="view" id="view-market">
+            <div class="title-row">
+              <div>
+                <h2>Auction House</h2>
+                <p>Bid MT for scarce info. Uniform-price with per-team caps.</p>
+              </div>
+              <button class="btn" type="button">BID</button>
+            </div>
+            <div class="card">
+              <strong>Live auctions <span>Epoch 3</span></strong>
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>Item</th>
+                    <th>Supply</th>
+                    <th>Cap</th>
+                    <th>Indicative</th>
+                    <th>Your bid</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Oracle Query Slot</td>
+                    <td>10</td>
+                    <td>1/team</td>
+                    <td>~18 MT</td>
+                    <td>22 MT</td>
+                  </tr>
+                  <tr>
+                    <td>High-Signal Hint</td>
+                    <td>20</td>
+                    <td>2/team</td>
+                    <td>~7 MT</td>
+                    <td>9 MT</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="view" id="view-bounties">
+            <div class="title-row">
+              <div>
+                <h2>Bounty Board</h2>
+                <p>Auto-verified tasks mint MT from fixed pools.</p>
+              </div>
+              <button class="btn" type="button">CHECK</button>
+            </div>
+            <div class="grid">
+              <div class="card">
+                <strong>Calibration bounty <span>250 MT</span></strong>
+                <p style="margin: 10px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5">
+                  Best ForecastScore this epoch. Current: you’re #4.
+                </p>
+                <div class="meter"><i style="--w: 66%"></i></div>
+              </div>
+              <div class="card">
+                <strong>Discovery bounty <span>200 MT</span></strong>
+                <p style="margin: 10px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5">
+                  Identify HopGate snapshot window bucket (commit–reveal optional).
+                </p>
+                <div class="meter"><i style="--w: 40%"></i></div>
+              </div>
+              <div class="card">
+                <strong>Efficiency bounty <span>150 MT</span></strong>
+                <p style="margin: 10px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5">
+                  Best Δscore/Δcost improvement vs baseline.
+                </p>
+                <div class="meter"><i style="--w: 72%"></i></div>
+              </div>
+              <div class="card">
+                <strong>Twist bounty <span>400 MT</span></strong>
+                <p style="margin: 10px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5">
+                  Unlocks after the twist (Epoch 4).
+                </p>
+                <div class="meter"><i style="--w: 15%"></i></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="view" id="view-duels">
+            <div class="title-row">
+              <div>
+                <h2>Duels</h2>
+                <p>Matchmade mini-episodes. MT entry burned; fixed duel pool pays winners.</p>
+              </div>
+              <button class="btn" type="button">QUEUE (10 MT)</button>
+            </div>
+            <div class="card">
+              <strong>Duel rules <span>anti-abuse</span></strong>
+              <p style="margin: 10px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5">
+                Duels add team-vs-team moments without letting teams transfer MT. Entry fees burn; rewards come from fixed pools.
+                Cap: max 3 duels per team per event.
+              </p>
+            </div>
+          </div>
+
+          <div class="view" id="view-leaderboard">
+            <div class="title-row">
+              <div>
+                <h2>Leaderboard</h2>
+                <p>CombinedScore ranks. Ties break by ForecastScore → Cost → MT.</p>
+              </div>
+              <button class="btn" type="button">REFRESH</button>
+            </div>
+            <div class="card">
+              <strong>Top teams <span>live</span></strong>
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Team</th>
+                    <th>Combined</th>
+                    <th>Forecast</th>
+                    <th>Cost</th>
+                    <th>MT</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>1</td>
+                    <td>Bayes Bandits</td>
+                    <td>5320</td>
+                    <td>+340</td>
+                    <td>0.021</td>
+                    <td>88</td>
+                  </tr>
+                  <tr>
+                    <td>2</td>
+                    <td>Quant Garden</td>
+                    <td>5118</td>
+                    <td>+268</td>
+                    <td>0.019</td>
+                    <td>142</td>
+                  </tr>
+                  <tr>
+                    <td>3</td>
+                    <td>You (0x7f…c2a1)</td>
+                    <td>4982</td>
+                    <td>+222</td>
+                    <td>0.018</td>
+                    <td>120</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </main>
+
+        <aside class="panel side">
+          <div class="box">
+            <h3>Arcade HUD Tips</h3>
+            <p>
+              Think of MT as “coins” for information. You can spend coins to buy hints/oracles, or win them via bounties/duels — but
+              your score comes from smart play + honest forecasting.
+            </p>
+          </div>
+          <div class="box">
+            <h3>Quick shop (fixed price)</h3>
+            <p>Hint (5 MT), Replay (8 MT), Budget carry-over (10 MT). Auctions are scarce and can be cheaper or pricier.</p>
+          </div>
+          <div class="box">
+            <h3>Safety</h3>
+                <p>1 wallet/team. Rate limits enforced. MT is non-transferable. Tie-breakers: ForecastScore → Cost → MT remaining.</p>
+          </div>
+        </aside>
+      </div>
+    </div>
+
+    <script>
+      const navButtons = Array.from(document.querySelectorAll(".nav button[data-view]"));
+      const views = new Map(
+        Array.from(document.querySelectorAll(".view")).map((el) => [el.id.replace("view-", ""), el])
+      );
+
+      function setView(key) {
+        navButtons.forEach((b) => b.setAttribute("aria-current", b.dataset.view === key ? "page" : "false"));
+        views.forEach((v, k) => v.classList.toggle("active", k === key));
+      }
+
+      navButtons.forEach((btn) => btn.addEventListener("click", () => setView(btn.dataset.view)));
+
+      const phases = [
+        { name: "FORECAST", seconds: 12 * 60 + 18 },
+        { name: "ACTION", seconds: 18 * 60 + 0 },
+        { name: "SETTLE", seconds: 4 * 60 + 0 },
+      ];
+
+      let phaseIndex = 0;
+      let remaining = phases[0].seconds;
+      const phaseEl = document.getElementById("phase");
+      const countdownEl = document.getElementById("countdown");
+
+      function fmt(s) {
+        const m = Math.floor(s / 60);
+        const r = s % 60;
+        return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+      }
+
+      function syncPhaseUI() {
+        phaseEl.textContent = phases[phaseIndex].name;
+      }
+
+      syncPhaseUI();
+      countdownEl.textContent = fmt(remaining);
+
+      setInterval(() => {
+        remaining -= 1;
+        if (remaining <= 0) {
+          phaseIndex = (phaseIndex + 1) % phases.length;
+          remaining = phases[phaseIndex].seconds;
+          syncPhaseUI();
+        }
+        countdownEl.textContent = fmt(remaining);
+      }, 1000);
+    </script>
+  </body>
+</html>

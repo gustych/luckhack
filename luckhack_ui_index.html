@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>LuckHack UI Mocks</title>
+    <style>
+      body {
+        margin: 0;
+        font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+        background: #0b1020;
+        color: rgba(255, 255, 255, 0.92);
+      }
+      .wrap {
+        max-width: 980px;
+        margin: 0 auto;
+        padding: 28px 18px;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 18px;
+      }
+      p {
+        margin: 0 0 18px;
+        color: rgba(255, 255, 255, 0.7);
+        line-height: 1.5;
+        font-size: 14px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+      }
+      a.card {
+        display: block;
+        padding: 14px;
+        border-radius: 14px;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        background: rgba(255, 255, 255, 0.06);
+        text-decoration: none;
+        color: inherit;
+      }
+      a.card:hover {
+        border-color: rgba(122, 167, 255, 0.5);
+      }
+      a.card b {
+        display: block;
+        margin-bottom: 6px;
+      }
+      a.card small {
+        color: rgba(255, 255, 255, 0.7);
+      }
+      code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+        background: rgba(255, 255, 255, 0.08);
+        padding: 2px 6px;
+        border-radius: 8px;
+      }
+      @media (max-width: 860px) {
+        .grid {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>LuckHack previews</h1>
+      <p>
+        Landing + terminal UI previews for the same game loop (epochs, forecasts, market, bounties, duels, leaderboard). Tie-breakers:
+        <code>ForecastScore → Cost → MT remaining</code>.
+      </p>
+      <div class="grid">
+        <a class="card" href="./luckhack_landing.html">
+          <b>Landing page</b>
+          <small>Promotional page with generated terminal screen concepts.</small>
+        </a>
+        <a class="card" href="./luckhack_ui_terminal_v2.html">
+          <b>SSH TUI (v2)</b>
+          <small>Full-screen TUI with prompt-second command bar + prompt-only fallback.</small>
+        </a>
+        <a class="card" href="./luckhack_ui_modern.html">
+          <b>Modern dashboard</b>
+          <small>Clean product UI, cards, charts, Bloomberg/Notion vibe.</small>
+        </a>
+        <a class="card" href="./luckhack_ui_terminal.html">
+          <b>Terminal (v1)</b>
+          <small>Earlier terminal mock (command-driven).</small>
+        </a>
+        <a class="card" href="./luckhack_ui_arcade.html">
+          <b>Arcade / game-y</b>
+          <small>Neon HUD, playful energy, “scoreboard” first.</small>
+        </a>
+      </div>
+    </div>
+  </body>
+</html>
