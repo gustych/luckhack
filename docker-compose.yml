@@ -28,7 +28,16 @@ services:
       - "80"
     restart: unless-stopped
 
+  ssh-game:
+    build: ./ssh-server
+    ports:
+      - "2222:2222"
+    volumes:
+      - ssh_hostkeys:/app/.ssh
+    restart: unless-stopped
+
 volumes:
   caddy_data: {}
   caddy_config: {}
   waitlist_data: {}
+  ssh_hostkeys: {}
