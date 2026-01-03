@@ -45,9 +45,9 @@ export async function getStaticProps() {
   const htmlPath = path.join(process.cwd(), "luckhack_landing.html");
   const raw = await fs.promises.readFile(htmlPath, "utf8");
 
-  const cssMatch = raw.match(/<style>([\\s\\S]*?)<\\/style>/i);
-  const bodyMatch = raw.match(/<body[^>]*>([\\s\\S]*?)<\\/body>/i);
-  const scriptMatch = raw.match(/<script>([\\s\\S]*?)<\\/script>/i);
+  const cssMatch = raw.match(/<style>([\s\S]*?)<\/style>/i);
+  const bodyMatch = raw.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+  const scriptMatch = raw.match(/<script>([\s\S]*?)<\/script>/i);
 
   return {
     props: {
