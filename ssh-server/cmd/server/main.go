@@ -7,9 +7,11 @@ import (
 	"net"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
+	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/log"
@@ -24,6 +26,17 @@ const (
 	port = "2222"
 )
 
+// Colors matching the web TUI
+var (
+	colorAccent  = lipgloss.Color("#48ffa1")
+	colorAccent2 = lipgloss.Color("#46d4ff")
+	colorWarn    = lipgloss.Color("#ffd166")
+	colorBad     = lipgloss.Color("#ff4d6d")
+	colorText    = lipgloss.Color("#d0ffe3")
+	colorMuted   = lipgloss.Color("#6b8f7a")
+	colorBorder  = lipgloss.Color("#1a3d2a")
+)
+
 func main() {
 	s, err := wish.NewServer(
 		wish.WithAddress(net.JoinHostPort(host, port)),
@@ -33,8 +46,6 @@ func main() {
 			logging.Middleware(),
 		),
 		wish.WithPublicKeyAuth(func(ctx ssh.Context, key ssh.PublicKey) bool {
-			// For prototype: accept all keys
-			// In production: validate against registered team keys
 			log.Info("Public key auth attempt", "user", ctx.User(), "key_type", key.Type())
 			return true
 		}),
@@ -72,105 +83,455 @@ func teaHandler(s ssh.Session) (tea.Model, []tea.ProgramOption) {
 	return m, []tea.ProgramOption{tea.WithAltScreen()}
 }
 
-// Styles
-var (
-	titleStyle = lipgloss.NewStyle().
-			Bold(true).
-			Foreground(lipgloss.Color("#48ffa1")).
-			MarginBottom(1)
-
-	subtitleStyle = lipgloss.NewStyle().
-			Foreground(lipgloss.Color("#46d4ff"))
-
-	infoStyle = lipgloss.NewStyle().
-			Foreground(lipgloss.Color("#d0ffe3"))
-
-	mutedStyle = lipgloss.NewStyle().
-			Foreground(lipgloss.Color("#6b7c71"))
-
-	accentStyle = lipgloss.NewStyle().
-			Foreground(lipgloss.Color("#48ffa1")).
-			Bold(true)
-
-	warnStyle = lipgloss.NewStyle().
-			Foreground(lipgloss.Color("#ffd166"))
-
-	borderStyle = lipgloss.NewStyle().
-			Border(lipgloss.RoundedBorder()).
-			BorderForeground(lipgloss.Color("#48ffa1")).
-			Padding(1, 2)
-
-	helpStyle = lipgloss.NewStyle().
-			Foreground(lipgloss.Color("#6b7c71")).
-			MarginTop(1)
-)
-
 type view int
 
 const (
-	viewOverview view = iota
-	viewArena
+	viewArena view = iota
 	viewForecast
 	viewMarket
+	viewBounties
+	viewDuels
 	viewLeaderboard
+	viewLogs
+	viewHelp
 )
 
+type protocol struct {
+	cat, name, sig string
+	pool           int
+	share          float64
+	ev, sd         int
+	cost           float64
+	forecast       *forecast
+}
+
+type forecast struct {
+	ev, sd int
+}
+
 type model struct {
-	width       int
-	height      int
-	renderer    *lipgloss.Renderer
-	user        string
-	currentView view
-	content     string
-	quitting    bool
+	width        int
+	height       int
+	renderer     *lipgloss.Renderer
+	user         string
+	showWelcome  bool
+	currentView  view
+	quitting     bool
+	epoch        int
+	phase        string
+	countdown    int
+	mt           int
+	at           int
+	gas          float64
+	score        int
+	payout       string
+	logs         []logEntry
+	protocols    []protocol
+	input        textinput.Model
+	inputMode    bool
+	cmdHistory   []string
+	historyIdx   int
+}
+
+type logEntry struct {
+	time    string
+	source  string
+	message string
+	tone    string // "ok", "warn", "bad", "muted"
+}
+
+type tickMsg time.Time
+
+func tickCmd() tea.Cmd {
+	return tea.Tick(time.Second, func(t time.Time) tea.Msg {
+		return tickMsg(t)
+	})
 }
 
 func initialModel(width, height int, renderer *lipgloss.Renderer, user string) model {
+	ti := textinput.New()
+	ti.Placeholder = "Type command... (try: forecast submit --protocol DriftSwap --ev 180 --sd 95)"
+	ti.Focus()
+	ti.CharLimit = 200
+	ti.Width = width - 20
+	ti.PromptStyle = lipgloss.NewStyle().Foreground(colorWarn).Bold(true)
+	ti.Prompt = ": "
+	ti.TextStyle = lipgloss.NewStyle().Foreground(colorText)
+	ti.PlaceholderStyle = lipgloss.NewStyle().Foreground(colorMuted)
+
 	return model{
 		width:       width,
 		height:      height,
 		renderer:    renderer,
 		user:        user,
-		currentView: viewOverview,
-		content:     overviewContent(),
+		showWelcome: true,
+		currentView: viewArena,
+		epoch:       3,
+		phase:       "FORECAST",
+		countdown:   738, // 12:18 in seconds
+		mt:          120,
+		at:          75,
+		gas:         0.018,
+		score:       4982,
+		payout:      "$7,000",
+		input:       ti,
+		inputMode:   true,
+		protocols: []protocol{
+			{"DEX", "DriftSwap", "MED", 12000, 2.8, 180, 95, 0.002, nil},
+			{"LEND", "VaultLend", "HIGH", 18000, 3.6, 240, 70, 0.003, nil},
+			{"BRIDGE", "HopGate", "LOW", 9000, 1.1, 90, 120, 0.001, nil},
+			{"NFT", "MintPark", "MED", 11000, 2.0, 140, 80, 0.002, nil},
+		},
+		logs: []logEntry{
+			{time.Now().Format("15:04:05"), "sys", "Connected via SSH. Welcome to LuckHack!", "ok"},
+			{time.Now().Format("15:04:05"), "sys", "tie_breakers = ForecastScore → Cost → MT", "muted"},
+			{time.Now().Format("15:04:05"), "sys", "Type commands below or use hotkeys to navigate", "muted"},
+		},
 	}
 }
 
 func (m model) Init() tea.Cmd {
-	return nil
+	return tea.Batch(textinput.Blink, tickCmd())
 }
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	var cmds []tea.Cmd
+
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
 		m.height = msg.Height
+		m.input.Width = m.width - 20
 		return m, nil
 
+	case tickMsg:
+		// Skip ticking on welcome screen
+		if m.showWelcome {
+			return m, tickCmd()
+		}
+		m.countdown--
+		if m.countdown <= 0 {
+			// Cycle phases
+			switch m.phase {
+			case "FORECAST":
+				m.phase = "ACTION"
+				m.countdown = 1080 // 18 minutes
+				m.addLog("sys", "Phase changed to ACTION", "warn")
+			case "ACTION":
+				m.phase = "SETTLE"
+				m.countdown = 240 // 4 minutes
+				m.addLog("sys", "Phase changed to SETTLE", "warn")
+			case "SETTLE":
+				m.phase = "FORECAST"
+				m.countdown = 738 // 12:18
+				m.epoch++
+				if m.epoch > 6 {
+					m.epoch = 1
+				}
+				m.addLog("sys", fmt.Sprintf("Epoch %d started. Phase: FORECAST", m.epoch), "ok")
+			}
+		}
+		return m, tickCmd()
+
 	case tea.KeyMsg:
+		// Handle welcome screen
+		if m.showWelcome {
+			switch msg.String() {
+			case "enter", " ":
+				m.showWelcome = false
+				return m, tea.Batch(textinput.Blink, tickCmd())
+			case "q", "ctrl+c":
+				m.quitting = true
+				return m, tea.Quit
+			}
+			return m, nil
+		}
+
+		// Handle input mode
+		if m.inputMode {
+			switch msg.String() {
+			case "ctrl+c":
+				m.quitting = true
+				return m, tea.Quit
+			case "enter":
+				cmd := strings.TrimSpace(m.input.Value())
+				if cmd != "" {
+					m.executeCommand(cmd)
+					m.cmdHistory = append(m.cmdHistory, cmd)
+					m.historyIdx = len(m.cmdHistory)
+				}
+				m.input.SetValue("")
+				return m, nil
+			case "up":
+				if len(m.cmdHistory) > 0 && m.historyIdx > 0 {
+					m.historyIdx--
+					m.input.SetValue(m.cmdHistory[m.historyIdx])
+				}
+				return m, nil
+			case "down":
+				if m.historyIdx < len(m.cmdHistory)-1 {
+					m.historyIdx++
+					m.input.SetValue(m.cmdHistory[m.historyIdx])
+				} else {
+					m.historyIdx = len(m.cmdHistory)
+					m.input.SetValue("")
+				}
+				return m, nil
+			case "esc":
+				m.inputMode = false
+				m.input.Blur()
+				return m, nil
+			}
+
+			var cmd tea.Cmd
+			m.input, cmd = m.input.Update(msg)
+			cmds = append(cmds, cmd)
+			return m, tea.Batch(cmds...)
+		}
+
+		// Navigation mode
 		switch msg.String() {
 		case "q", "ctrl+c":
 			m.quitting = true
 			return m, tea.Quit
-		case "o":
-			m.currentView = viewOverview
-			m.content = overviewContent()
 		case "a":
 			m.currentView = viewArena
-			m.content = arenaContent()
 		case "f":
 			m.currentView = viewForecast
-			m.content = forecastContent()
 		case "m":
 			m.currentView = viewMarket
-			m.content = marketContent()
+		case "b":
+			m.currentView = viewBounties
+		case "d":
+			m.currentView = viewDuels
 		case "l":
 			m.currentView = viewLeaderboard
-			m.content = leaderboardContent()
+		case "g":
+			m.currentView = viewLogs
+		case "?", "h":
+			m.currentView = viewHelp
+		case ":", "i", "enter":
+			m.inputMode = true
+			m.input.Focus()
+			return m, textinput.Blink
 		}
 	}
 
-	return m, nil
+	return m, tea.Batch(cmds...)
+}
+
+func (m *model) addLog(source, message, tone string) {
+	entry := logEntry{
+		time:    time.Now().Format("15:04:05"),
+		source:  source,
+		message: message,
+		tone:    tone,
+	}
+	m.logs = append(m.logs, entry)
+	// Keep only last 50 logs
+	if len(m.logs) > 50 {
+		m.logs = m.logs[len(m.logs)-50:]
+	}
+}
+
+func (m *model) executeCommand(cmd string) {
+	parts := strings.Fields(cmd)
+	if len(parts) == 0 {
+		return
+	}
+
+	m.addLog("cmd", cmd, "muted")
+
+	switch parts[0] {
+	case "forecast":
+		m.handleForecast(parts)
+	case "market":
+		m.handleMarket(parts)
+	case "act":
+		m.handleAct(parts)
+	case "duels":
+		m.handleDuels(parts)
+	case "view", "open":
+		if len(parts) > 1 {
+			m.handleView(parts[1])
+		}
+	case "help":
+		m.currentView = viewHelp
+		m.addLog("sys", "Showing help", "ok")
+	case "status":
+		m.addLog("sys", fmt.Sprintf("epoch=%d phase=%s mt=%d score=%d", m.epoch, m.phase, m.mt, m.score), "ok")
+	case "clear":
+		m.logs = []logEntry{}
+		m.addLog("sys", "Logs cleared", "ok")
+	default:
+		m.addLog("err", fmt.Sprintf("Unknown command: %s. Type 'help' for commands.", parts[0]), "bad")
+	}
+}
+
+func (m *model) handleView(name string) {
+	switch strings.ToLower(name) {
+	case "arena", "a":
+		m.currentView = viewArena
+	case "forecast", "f":
+		m.currentView = viewForecast
+	case "market", "m":
+		m.currentView = viewMarket
+	case "bounties", "b":
+		m.currentView = viewBounties
+	case "duels", "d":
+		m.currentView = viewDuels
+	case "leaderboard", "l":
+		m.currentView = viewLeaderboard
+	case "logs", "g":
+		m.currentView = viewLogs
+	case "help", "?":
+		m.currentView = viewHelp
+	default:
+		m.addLog("err", fmt.Sprintf("Unknown view: %s", name), "bad")
+		return
+	}
+	m.addLog("sys", fmt.Sprintf("Switched to %s view", name), "ok")
+}
+
+func (m *model) handleForecast(parts []string) {
+	if len(parts) < 2 {
+		m.addLog("err", "Usage: forecast submit --protocol <name> --ev <int> --sd <int>", "bad")
+		return
+	}
+
+	if parts[1] != "submit" {
+		m.addLog("err", "Unknown forecast subcommand. Use: forecast submit", "bad")
+		return
+	}
+
+	protocol := getFlag(parts, "--protocol")
+	evStr := getFlag(parts, "--ev")
+	sdStr := getFlag(parts, "--sd")
+
+	if protocol == "" || evStr == "" || sdStr == "" {
+		m.addLog("err", "Missing required flags: --protocol, --ev, --sd", "bad")
+		return
+	}
+
+	var ev, sd int
+	fmt.Sscanf(evStr, "%d", &ev)
+	fmt.Sscanf(sdStr, "%d", &sd)
+
+	// Find and update protocol
+	found := false
+	for i := range m.protocols {
+		if strings.EqualFold(m.protocols[i].name, protocol) {
+			m.protocols[i].forecast = &forecast{ev: ev, sd: sd}
+			found = true
+			break
+		}
+	}
+
+	if !found {
+		m.addLog("err", fmt.Sprintf("Unknown protocol: %s", protocol), "bad")
+		return
+	}
+
+	m.addLog("ok", fmt.Sprintf("Forecast submitted: %s ev=%d sd=%d", protocol, ev, sd), "ok")
+	m.score += 10 // Small score boost for submitting forecast
+}
+
+func (m *model) handleMarket(parts []string) {
+	if len(parts) < 2 {
+		m.addLog("err", "Usage: market bid --item <name> --bid <int>", "bad")
+		return
+	}
+
+	if parts[1] != "bid" {
+		m.addLog("err", "Unknown market subcommand. Use: market bid", "bad")
+		return
+	}
+
+	item := getFlag(parts, "--item")
+	bidStr := getFlag(parts, "--bid")
+
+	if item == "" || bidStr == "" {
+		m.addLog("err", "Missing required flags: --item, --bid", "bad")
+		return
+	}
+
+	var bid int
+	fmt.Sscanf(bidStr, "%d", &bid)
+
+	if bid > m.mt {
+		m.addLog("err", fmt.Sprintf("Insufficient MT. You have %d, bid is %d", m.mt, bid), "bad")
+		return
+	}
+
+	m.mt -= bid
+	m.addLog("ok", fmt.Sprintf("Bid placed: %s for %d MT", item, bid), "ok")
+}
+
+func (m *model) handleAct(parts []string) {
+	protocol := getFlag(parts, "--protocol")
+	action := getFlag(parts, "--action")
+	amountStr := getFlag(parts, "--amount")
+
+	if protocol == "" {
+		m.addLog("err", "Usage: act --protocol <name> --action <type> --amount <int>", "bad")
+		return
+	}
+
+	var amount int
+	if amountStr != "" {
+		fmt.Sscanf(amountStr, "%d", &amount)
+	} else {
+		amount = 100
+	}
+
+	// Find protocol and update share
+	for i := range m.protocols {
+		if strings.EqualFold(m.protocols[i].name, protocol) {
+			m.protocols[i].share += float64(amount) / float64(m.protocols[i].pool) * 100
+			m.gas += 0.001
+			points := amount / 10
+			m.score += points
+			m.addLog("ok", fmt.Sprintf("Action executed: %s %s amount=%d (+%d pts)", protocol, action, amount, points), "ok")
+			return
+		}
+	}
+
+	m.addLog("err", fmt.Sprintf("Unknown protocol: %s", protocol), "bad")
+}
+
+func (m *model) handleDuels(parts []string) {
+	if len(parts) < 2 {
+		m.addLog("err", "Usage: duels queue --entry <int>", "bad")
+		return
+	}
+
+	if parts[1] != "queue" {
+		m.addLog("err", "Unknown duels subcommand. Use: duels queue", "bad")
+		return
+	}
+
+	entryStr := getFlag(parts, "--entry")
+	var entry int = 10
+	if entryStr != "" {
+		fmt.Sscanf(entryStr, "%d", &entry)
+	}
+
+	if entry > m.mt {
+		m.addLog("err", fmt.Sprintf("Insufficient MT. You have %d, entry is %d", m.mt, entry), "bad")
+		return
+	}
+
+	m.mt -= entry
+	m.addLog("ok", fmt.Sprintf("Queued for duel with %d MT entry. Matchmaking...", entry), "ok")
+}
+
+func getFlag(parts []string, flag string) string {
+	for i, p := range parts {
+		if p == flag && i+1 < len(parts) {
+			return parts[i+1]
+		}
+	}
+	return ""
 }
 
 func (m model) View() string {
@@ -178,191 +539,383 @@ func (m model) View() string {
 		return "\n  Goodbye! See you in the arena.\n\n"
 	}
 
-	header := titleStyle.Render("LuckHack Arena") + " " +
-		subtitleStyle.Render("// Create Your Own Luck. Hack the Odds.")
+	// Show welcome screen
+	if m.showWelcome {
+		return m.renderWelcome()
+	}
 
-	status := fmt.Sprintf(
-		"%s %s  %s %s  %s %s  %s %s",
-		accentStyle.Render("USER"),
-		infoStyle.Render(m.user),
-		accentStyle.Render("EPOCH"),
-		warnStyle.Render("0/6"),
-		accentStyle.Render("PHASE"),
-		warnStyle.Render("CHECK-IN"),
-		accentStyle.Render("PAYOUT"),
-		warnStyle.Render("~$0"),
+	// Styles
+	titleStyle := lipgloss.NewStyle().Bold(true).Foreground(colorAccent)
+	subtitleStyle := lipgloss.NewStyle().Foreground(colorMuted)
+	chipStyle := lipgloss.NewStyle().Foreground(colorText).Background(lipgloss.Color("#0d1a12")).Padding(0, 1).MarginRight(1)
+	chipLabelStyle := lipgloss.NewStyle().Bold(true).Foreground(colorAccent)
+	chipValueStyle := lipgloss.NewStyle().Foreground(colorWarn)
+	navStyle := lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(colorBorder).Padding(1).Width(22)
+	navItemStyle := lipgloss.NewStyle().Foreground(colorText).Padding(0, 1)
+	navActiveStyle := navItemStyle.Bold(true).Foreground(colorAccent).Background(lipgloss.Color("#0d2818"))
+	contentStyle := lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(colorBorder).Padding(1)
+	sideStyle := lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(colorBorder).Padding(1).Width(36)
+	headerStyle := lipgloss.NewStyle().Bold(true).Foreground(colorAccent2)
+	mutedStyle := lipgloss.NewStyle().Foreground(colorMuted)
+	okStyle := lipgloss.NewStyle().Foreground(colorAccent)
+	warnStyle := lipgloss.NewStyle().Foreground(colorWarn)
+	badStyle := lipgloss.NewStyle().Foreground(colorBad)
+	inputBoxStyle := lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(colorBorder).Padding(0, 1)
+
+	// Format countdown
+	mins := m.countdown / 60
+	secs := m.countdown % 60
+	countdownStr := fmt.Sprintf("%02d:%02d", mins, secs)
+
+	// Header
+	header := lipgloss.JoinHorizontal(lipgloss.Center,
+		titleStyle.Render("■ LuckHack"),
+		"  ",
+		subtitleStyle.Render("// OPEN_ARENA"),
+		"  ",
+		mutedStyle.Render(fmt.Sprintf("epoch=%d/6 phase=", m.epoch)),
+		warnStyle.Render(m.phase),
 	)
 
-	nav := m.renderNav()
-
-	help := helpStyle.Render(
-		"[o] overview  [a] arena  [f] forecast  [m] market  [l] leaderboard  [q] quit",
+	// Status chips
+	chips := lipgloss.JoinHorizontal(lipgloss.Center,
+		chipStyle.Render(chipLabelStyle.Render("t")+"="+chipValueStyle.Render(countdownStr)),
+		chipStyle.Render(chipLabelStyle.Render("AT")+"="+fmt.Sprintf("%d", m.at)),
+		chipStyle.Render(chipLabelStyle.Render("MT")+"="+fmt.Sprintf("%d", m.mt)),
+		chipStyle.Render(chipLabelStyle.Render("GAS")+"="+fmt.Sprintf("%.3f", m.gas)),
+		chipStyle.Render(chipLabelStyle.Render("SCORE")+"="+fmt.Sprintf("%d", m.score)),
+		chipStyle.Render(chipLabelStyle.Render("PAYOUT")+"="+chipValueStyle.Render(m.payout)),
 	)
 
-	content := lipgloss.JoinVertical(lipgloss.Left,
-		header,
-		"",
-		status,
-		"",
-		nav,
-		"",
-		borderStyle.Render(m.content),
-		help,
-	)
+	topBar := lipgloss.JoinVertical(lipgloss.Left, header, "", chips)
 
-	return content
-}
-
-func (m model) renderNav() string {
+	// Navigation
 	views := []struct {
 		key  string
 		name string
 		v    view
 	}{
-		{"o", "overview", viewOverview},
 		{"a", "arena", viewArena},
 		{"f", "forecast", viewForecast},
 		{"m", "market", viewMarket},
+		{"b", "bounties", viewBounties},
+		{"d", "duels", viewDuels},
 		{"l", "leaderboard", viewLeaderboard},
+		{"g", "logs", viewLogs},
+		{"?", "help", viewHelp},
 	}
 
-	var items []string
+	var navItems []string
+	navItems = append(navItems, mutedStyle.Render("VIEWS"))
+	navItems = append(navItems, "")
 	for _, v := range views {
-		style := mutedStyle
+		style := navItemStyle
 		if m.currentView == v.v {
-			style = accentStyle
+			style = navActiveStyle
 		}
-		items = append(items, style.Render(fmt.Sprintf("[%s] %s", v.key, v.name)))
+		navItems = append(navItems, style.Render(fmt.Sprintf("[%s] %s", v.key, v.name)))
 	}
 
-	return lipgloss.JoinHorizontal(lipgloss.Top, items...)
+	nav := navStyle.Render(strings.Join(navItems, "\n"))
+
+	// Main content
+	contentWidth := m.width - 64
+	if contentWidth < 40 {
+		contentWidth = 40
+	}
+
+	var content string
+	switch m.currentView {
+	case viewArena:
+		content = m.renderArena(headerStyle, mutedStyle, okStyle)
+	case viewForecast:
+		content = m.renderForecast(headerStyle, mutedStyle, warnStyle, okStyle)
+	case viewMarket:
+		content = m.renderMarket(headerStyle, mutedStyle)
+	case viewBounties:
+		content = m.renderBounties(headerStyle, mutedStyle, okStyle)
+	case viewDuels:
+		content = m.renderDuels(headerStyle, mutedStyle)
+	case viewLeaderboard:
+		content = m.renderLeaderboard(headerStyle, mutedStyle, okStyle, warnStyle)
+	case viewLogs:
+		content = m.renderLogsView(headerStyle, mutedStyle, okStyle, warnStyle, badStyle)
+	case viewHelp:
+		content = m.renderHelp(headerStyle, mutedStyle)
+	}
+
+	mainContent := contentStyle.Width(contentWidth).Render(content)
+
+	// Side panel (output log) - show last 8 logs
+	var logLines []string
+	logLines = append(logLines, okStyle.Bold(true).Render("OUTPUT"))
+	logLines = append(logLines, "")
+	startIdx := 0
+	if len(m.logs) > 8 {
+		startIdx = len(m.logs) - 8
+	}
+	for _, l := range m.logs[startIdx:] {
+		var style lipgloss.Style
+		switch l.tone {
+		case "ok":
+			style = okStyle
+		case "warn":
+			style = warnStyle
+		case "bad":
+			style = badStyle
+		default:
+			style = mutedStyle
+		}
+		logLines = append(logLines, style.Render(fmt.Sprintf("[%s] %s", l.source, l.message)))
+	}
+	side := sideStyle.Render(strings.Join(logLines, "\n"))
+
+	// Layout
+	middle := lipgloss.JoinHorizontal(lipgloss.Top, nav, " ", mainContent, " ", side)
+
+	// Input bar
+	inputBar := inputBoxStyle.Width(m.width - 4).Render(m.input.View())
+
+	// Mode indicator
+	modeStr := "NAV"
+	if m.inputMode {
+		modeStr = "CMD"
+	}
+	modeIndicator := mutedStyle.Render(fmt.Sprintf("[%s] Press ':' for commands, Esc for navigation, 'q' to quit", modeStr))
+
+	return lipgloss.JoinVertical(lipgloss.Left,
+		"",
+		topBar,
+		"",
+		middle,
+		"",
+		inputBar,
+		modeIndicator,
+	)
 }
 
-func overviewContent() string {
-	return `
-LUCKHACK OVERVIEW
-═════════════════
+func (m model) renderArena(header, muted, ok lipgloss.Style) string {
+	var lines []string
+	lines = append(lines, header.Render("ARENA"))
+	lines = append(lines, muted.Render("Protocol map with fixed pools. Your share updates as you act."))
+	lines = append(lines, "")
 
-Welcome to LuckHack, the SSH-only statistics tournament where you turn
-"reward distribution luck" into expected value.
+	for _, p := range m.protocols {
+		nameStyle := lipgloss.NewStyle().Bold(true).Foreground(colorAccent2)
+		lines = append(lines, fmt.Sprintf("%s %s",
+			nameStyle.Render(fmt.Sprintf("%s/%s", p.cat, p.name)),
+			muted.Render(fmt.Sprintf("sig=%s", p.sig)),
+		))
 
-WHAT YOU DO:
-  • Play a sandbox "reward distribution arena" with 8–10 protocols
-  • Submit probabilistic forecasts (mean + uncertainty) before acting
-  • Spend a strict budget to compete for shares of fixed reward pools
-  • Everything is auto-scored and auditable
+		forecastStr := "not submitted"
+		if p.forecast != nil {
+			forecastStr = fmt.Sprintf("ev=%d sd=%d", p.forecast.ev, p.forecast.sd)
+		}
 
-HOW IT WORKS:
-  • Each epoch: FORECAST → ACTION → SETTLE
-  • Proper scoring rewards calibration, not confidence theater
-  • Fixed pools + live "if ended now" payout meter
-  • Game mechanics: auctions, bounties, duels
+		lines = append(lines, muted.Render(fmt.Sprintf(
+			"  pool=%d • share=%.1f%% • forecast=%s",
+			p.pool, p.share, forecastStr,
+		)))
+		lines = append(lines, "")
+	}
 
-GETTING STARTED:
-  1. Press [a] to view the arena and active protocols
-  2. Press [f] to submit your forecasts
-  3. Press [m] to bid on capabilities in the auction house
-  4. Press [l] to check the leaderboard
-`
+	lines = append(lines, ok.Render("Commands: forecast submit, market bid, act"))
+
+	return strings.Join(lines, "\n")
 }
 
-func arenaContent() string {
-	return `
-ARENA (OPEN_ARENA)
-══════════════════
+func (m model) renderForecast(header, muted, warn, ok lipgloss.Style) string {
+	var lines []string
+	lines = append(lines, header.Render("FORECAST"))
+	lines = append(lines, muted.Render("Submit EV + uncertainty before acting. Calibration is rewarded."))
+	lines = append(lines, "")
+	lines = append(lines, fmt.Sprintf("%-15s %8s %8s %15s", "PROTOCOL", "EV", "SD", "STATUS"))
+	lines = append(lines, muted.Render(strings.Repeat("─", 50)))
 
-epoch=0/6  phase=CHECK-IN  time_remaining=23:59:00
+	for _, p := range m.protocols {
+		var status string
+		var ev, sd string = "—", "—"
+		if p.forecast != nil {
+			ev = fmt.Sprintf("%d", p.forecast.ev)
+			sd = fmt.Sprintf("%d", p.forecast.sd)
+			status = ok.Render("submitted")
+		} else {
+			status = warn.Render("missing")
+		}
+		lines = append(lines, fmt.Sprintf("%-15s %8s %8s %15s", p.name, ev, sd, status))
+	}
 
-PROTOCOLS (pool, your_share, EV ± sd, cost_spent)
-─────────────────────────────────────────────────
-  DriftSwap    pool=12,000  share=0.0%   EV: ---    cost: 0
-  VaultLend    pool=18,000  share=0.0%   EV: ---    cost: 0
-  HopGate      pool=9,000   share=0.0%   EV: ---    cost: 0
-  MintPark     pool=11,000  share=0.0%   EV: ---    cost: 0
-  LiquidCore   pool=15,000  share=0.0%   EV: ---    cost: 0
-  BridgeNet    pool=8,000   share=0.0%   EV: ---    cost: 0
+	lines = append(lines, "")
+	lines = append(lines, muted.Render("Example: forecast submit --protocol DriftSwap --ev 180 --sd 95"))
 
-YOUR BUDGET
-───────────
-  Starting Budget: 1,000 units
-  Spent: 0
-  Remaining: 1,000
-
-Commands:
-  forecast submit --protocol <name> --ev <value> --sd <value>
-  action spend --protocol <name> --amount <value>
-`
+	return strings.Join(lines, "\n")
 }
 
-func forecastContent() string {
-	return `
-FORECAST CHECKPOINT
-═══════════════════
+func (m model) renderMarket(header, muted lipgloss.Style) string {
+	var lines []string
+	lines = append(lines, header.Render("MARKET"))
+	lines = append(lines, muted.Render("Sealed-bid auctions. MT only. Per-team caps."))
+	lines = append(lines, "")
+	lines = append(lines, fmt.Sprintf("%-20s %8s %10s %12s", "ITEM", "SUPPLY", "CAP", "INDICATIVE"))
+	lines = append(lines, muted.Render(strings.Repeat("─", 55)))
+	lines = append(lines, fmt.Sprintf("%-20s %8d %10s %12s", "OracleQuerySlot", 10, "1/team", "~18 MT"))
+	lines = append(lines, fmt.Sprintf("%-20s %8d %10s %12s", "HighSignalHint", 20, "2/team", "~7 MT"))
+	lines = append(lines, fmt.Sprintf("%-20s %8d %10s %12s", "SmallReplay", 5, "1/team", "~25 MT"))
+	lines = append(lines, "")
+	lines = append(lines, muted.Render(fmt.Sprintf("Your MT balance: %d", m.mt)))
+	lines = append(lines, muted.Render("Example: market bid --item OracleQuerySlot --bid 18"))
 
-Submit your predictions BEFORE taking action.
-Calibration is rewarded via proper scoring rules.
-
-CURRENT FORECASTS:
-──────────────────
-  Protocol      EV      SD      Status
-  ──────────────────────────────────────
-  DriftSwap     ---     ---     ⚠ MISSING
-  VaultLend     ---     ---     ⚠ MISSING
-  HopGate       ---     ---     ⚠ MISSING
-  MintPark      ---     ---     ⚠ MISSING
-  LiquidCore    ---     ---     ⚠ MISSING
-  BridgeNet     ---     ---     ⚠ MISSING
-
-SCORING:
-  • Brier Score / Log Score for calibration
-  • Reward: underconfidence < optimal < overconfidence
-  • Your ForecastScore contributes to tie-breakers
-
-Command: forecast submit --protocol DriftSwap --ev 180 --sd 95
-`
+	return strings.Join(lines, "\n")
 }
 
-func marketContent() string {
-	return `
-AUCTION HOUSE (MT-only)
-═══════════════════════
+func (m model) renderBounties(header, muted, ok lipgloss.Style) string {
+	var lines []string
+	lines = append(lines, header.Render("BOUNTIES"))
+	lines = append(lines, muted.Render("Auto-verified tasks. No manual judging."))
+	lines = append(lines, "")
+	lines = append(lines, fmt.Sprintf("%-35s %12s %12s", "BOUNTY", "PAYOUT", "STATUS"))
+	lines = append(lines, muted.Render(strings.Repeat("─", 62)))
+	lines = append(lines, fmt.Sprintf("%-35s %12s %12s", "Calibration(epoch=3)", "250 MT", ok.Render("rank=#4")))
+	lines = append(lines, fmt.Sprintf("%-35s %12s %12s", "Discovery(HopGate_snapshot)", "200 MT", "open"))
+	lines = append(lines, fmt.Sprintf("%-35s %12s %12s", "Efficiency(Δscore/Δcost)", "150 MT", ok.Render("rank=#2")))
 
-Sealed-bid, uniform-price auctions.
-Per-team caps prevent whales.
-
-AVAILABLE ITEMS:
-────────────────
-  Item                Supply   Cap       Indicative   Your Bid
-  ────────────────────────────────────────────────────────────
-  OracleQuerySlot        10    1/team       ~18 MT       —
-  HighSignalHint         20    2/team       ~7 MT        —
-  SmallReplay             5    1/team       ~25 MT       —
-  ProtocolInsight        15    1/team       ~12 MT       —
-
-YOUR MT BALANCE: 0 MT (earn via qualifiers + bounties)
-
-Command: market bid --item OracleQuerySlot --bid 18
-`
+	return strings.Join(lines, "\n")
 }
 
-func leaderboardContent() string {
-	return `
-LEADERBOARD
-═══════════
+func (m model) renderDuels(header, muted lipgloss.Style) string {
+	var lines []string
+	lines = append(lines, header.Render("DUELS"))
+	lines = append(lines, muted.Render("Matchmade sealed mini-episodes. Entry MT burned."))
+	lines = append(lines, "")
+	lines = append(lines, fmt.Sprintf("%-15s %10s %15s %15s", "QUEUE", "ENTRY", "POOL", "YOUR STATUS"))
+	lines = append(lines, muted.Render(strings.Repeat("─", 58)))
+	lines = append(lines, fmt.Sprintf("%-15s %10s %15s %15s", "StandardDuel", "10 MT", "300 MT/epoch", muted.Render("not queued")))
+	lines = append(lines, "")
+	lines = append(lines, muted.Render("Example: duels queue --entry 10"))
 
-Tie-breakers: ForecastScore → Cost → MT remaining
+	return strings.Join(lines, "\n")
+}
 
-  Rank   Team              Combined   Forecast   Cost    MT    Payout
-  ────────────────────────────────────────────────────────────────────
-    1    BayesBandits        5,320      +340    0.021    88   $15,000
-    2    QuantGarden         5,118      +268    0.019   142   $10,000
-    3    StatSquad           4,982      +222    0.018   120    $7,000
-    4    ProbPirates         4,750      +195    0.022    95    $5,000
-    5    DataDragons         4,620      +180    0.020   110    $4,000
-   ...
-   42    you                     0        0    0.000     0       $0
+func (m model) renderLeaderboard(header, muted, ok, warn lipgloss.Style) string {
+	var lines []string
+	lines = append(lines, header.Render("LEADERBOARD"))
+	lines = append(lines, muted.Render("Tie-breakers: ForecastScore → Cost → MT"))
+	lines = append(lines, "")
+	lines = append(lines, fmt.Sprintf("%3s  %-16s %8s %8s %6s %10s", "#", "TEAM", "COMBINED", "FORECAST", "MT", "PAYOUT"))
+	lines = append(lines, muted.Render(strings.Repeat("─", 60)))
+	lines = append(lines, fmt.Sprintf("%3d  %-16s %8d %8s %6d %10s", 1, "BayesBandits", 5320, "+340", 88, warn.Render("$15,000")))
+	lines = append(lines, fmt.Sprintf("%3d  %-16s %8d %8s %6d %10s", 2, "QuantGarden", 5118, "+268", 142, "$10,000"))
+	lines = append(lines, ok.Render(fmt.Sprintf("%3d  %-16s %8d %8s %6d %10s", 3, "you", m.score, "+222", m.mt, "$7,000")))
+	lines = append(lines, fmt.Sprintf("%3d  %-16s %8d %8s %6d %10s", 4, "ProbPirates", 4750, "+195", 95, "$5,000"))
+	lines = append(lines, fmt.Sprintf("%3d  %-16s %8d %8s %6d %10s", 5, "DataDragons", 4620, "+180", 110, "$4,000"))
 
-PRIZE POOL: $50,000
-Your estimated payout if ended now: $0
+	return strings.Join(lines, "\n")
+}
+
+func (m model) renderLogsView(header, muted, ok, warn, bad lipgloss.Style) string {
+	var lines []string
+	lines = append(lines, header.Render("LOGS"))
+	lines = append(lines, muted.Render("Append-only audit log."))
+	lines = append(lines, "")
+	lines = append(lines, fmt.Sprintf("%-10s %-8s %s", "TIME", "SOURCE", "MESSAGE"))
+	lines = append(lines, muted.Render(strings.Repeat("─", 60)))
+
+	for _, l := range m.logs {
+		var style lipgloss.Style
+		switch l.tone {
+		case "ok":
+			style = ok
+		case "warn":
+			style = warn
+		case "bad":
+			style = bad
+		default:
+			style = muted
+		}
+		lines = append(lines, fmt.Sprintf("%-10s %-8s %s", l.time, l.source, style.Render(l.message)))
+	}
+
+	lines = append(lines, "")
+	lines = append(lines, muted.Render("Type 'clear' to clear logs"))
+
+	return strings.Join(lines, "\n")
+}
+
+func (m model) renderHelp(header, muted lipgloss.Style) string {
+	var lines []string
+	lines = append(lines, header.Render("HELP"))
+	lines = append(lines, muted.Render("Hotkeys and commands."))
+	lines = append(lines, "")
+	lines = append(lines, "NAVIGATION (press Esc first to enter nav mode)")
+	lines = append(lines, muted.Render("  [a] arena   [f] forecast   [m] market   [b] bounties"))
+	lines = append(lines, muted.Render("  [d] duels   [l] leaderboard   [g] logs   [?] help"))
+	lines = append(lines, muted.Render("  [:] command input   [q] quit"))
+	lines = append(lines, "")
+	lines = append(lines, "COMMANDS (type in input bar)")
+	lines = append(lines, muted.Render("  forecast submit --protocol <name> --ev <int> --sd <int>"))
+	lines = append(lines, muted.Render("  market bid --item <name> --bid <int>"))
+	lines = append(lines, muted.Render("  act --protocol <name> --action <type> --amount <int>"))
+	lines = append(lines, muted.Render("  duels queue --entry <int>"))
+	lines = append(lines, muted.Render("  view <name>  |  status  |  clear  |  help"))
+	lines = append(lines, "")
+	lines = append(lines, "SCORING")
+	lines = append(lines, muted.Render("  CombinedScore = GameScore + β·ForecastScore"))
+	lines = append(lines, muted.Render("  MT is not score; it's a tie-breaker"))
+
+	return strings.Join(lines, "\n")
+}
+
+func (m model) renderWelcome() string {
+	// ASCII art logo
+	logo := `
+    ██╗     ██╗   ██╗ ██████╗██╗  ██╗██╗  ██╗ █████╗  ██████╗██╗  ██╗
+    ██║     ██║   ██║██╔════╝██║ ██╔╝██║  ██║██╔══██╗██╔════╝██║ ██╔╝
+    ██║     ██║   ██║██║     █████╔╝ ███████║███████║██║     █████╔╝
+    ██║     ██║   ██║██║     ██╔═██╗ ██╔══██║██╔══██║██║     ██╔═██╗
+    ███████╗╚██████╔╝╚██████╗██║  ██╗██║  ██║██║  ██║╚██████╗██║  ██╗
+    ╚══════╝ ╚═════╝  ╚═════╝╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝ ╚═════╝╚═╝  ╚═╝
 `
+
+	// Styles
+	accentStyle := lipgloss.NewStyle().Foreground(colorAccent).Bold(true)
+	accent2Style := lipgloss.NewStyle().Foreground(colorAccent2)
+	mutedStyle := lipgloss.NewStyle().Foreground(colorMuted)
+	warnStyle := lipgloss.NewStyle().Foreground(colorWarn)
+	boxStyle := lipgloss.NewStyle().
+		Border(lipgloss.RoundedBorder()).
+		BorderForeground(colorBorder).
+		Padding(1, 3)
+
+	// Build content
+	var content strings.Builder
+
+	content.WriteString("\n")
+	content.WriteString(accentStyle.Render(logo))
+	content.WriteString("\n\n")
+	content.WriteString(accent2Style.Render("              Create Your Own Luck. Hack the Odds."))
+	content.WriteString("\n\n")
+	content.WriteString(mutedStyle.Render("  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"))
+	content.WriteString("\n\n")
+	content.WriteString(fmt.Sprintf("                     Welcome, %s\n", warnStyle.Render(m.user)))
+	content.WriteString("\n")
+	content.WriteString(mutedStyle.Render("          A real-time strategy game where forecasting meets action.\n"))
+	content.WriteString(mutedStyle.Render("             Submit predictions. Execute strategies. Win prizes.\n"))
+	content.WriteString("\n\n")
+	content.WriteString(mutedStyle.Render("  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"))
+	content.WriteString("\n\n")
+	content.WriteString(fmt.Sprintf("                    %s to enter the arena\n", accentStyle.Render("[ PRESS ENTER ]")))
+	content.WriteString("\n")
+	content.WriteString(mutedStyle.Render("                           [q] to quit"))
+	content.WriteString("\n")
+
+	// Center the box on screen
+	centeredBox := lipgloss.Place(
+		m.width,
+		m.height,
+		lipgloss.Center,
+		lipgloss.Center,
+		boxStyle.Render(content.String()),
+	)
+
+	return centeredBox
 }

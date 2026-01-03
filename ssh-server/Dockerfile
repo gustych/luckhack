@@ -11,6 +11,7 @@ COPY . .
 
 # Fetch dependencies and build
 RUN go mod tidy && \
+    go get github.com/charmbracelet/bubbles/textinput && \
     go get github.com/charmbracelet/bubbletea && \
     go get github.com/charmbracelet/lipgloss && \
     go get github.com/charmbracelet/log && \
