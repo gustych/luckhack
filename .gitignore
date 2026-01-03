@@ -1,6 +1,6 @@
 .DS_Store
+.ssh/
 *.swp
 *.swo
 *.tmp
 *~
-
