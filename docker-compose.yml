@@ -1,11 +1,20 @@
-version: "3.9"
-
 services:
+  sslh:
+    image: ghcr.io/yrutschle/sslh:latest
+    ports:
+      - "443:443"
+    command: --foreground --listen=0.0.0.0:443 --ssh=ssh-game:2222 --tls=proxy:8443
+    depends_on:
+      - proxy
+      - ssh-game
+    restart: unless-stopped
+
   proxy:
     image: caddy:2-alpine
     ports:
       - "80:80"
-      - "443:443"
+    expose:
+      - "8443"
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile
       - caddy_data:/data
@@ -30,9 +39,8 @@ services:
 
   ssh-game:
     build: ./ssh-server
-    ports:
-      - "2222:2222"
-      - "8443:2222"
+    expose:
+      - "2222"
     volumes:
       - ssh_hostkeys:/app/.ssh
     restart: unless-stopped

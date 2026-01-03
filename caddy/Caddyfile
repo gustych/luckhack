@@ -1,3 +1,8 @@
+{
+	# Listen on 8443 since SSLH handles 443
+	https_port 8443
+}
+
 demo.luckhack.ch {
 	reverse_proxy landing:3000
 }
