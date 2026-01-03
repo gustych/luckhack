@@ -208,23 +208,6 @@
         background: linear-gradient(135deg, rgba(72, 255, 161, 0.14), rgba(70, 212, 255, 0.08));
       }
 
-      .kbd {
-        border: 1px solid rgba(72, 255, 161, 0.22);
-        background: rgba(0, 0, 0, 0.22);
-        border-radius: 8px;
-        padding: 1px 6px;
-        color: var(--muted);
-        font-size: 12px;
-        white-space: nowrap;
-      }
-
-      .nav .hint {
-        margin: 10px 8px 0;
-        color: var(--muted);
-        font-size: 12px;
-        line-height: 1.5;
-      }
-
       .nav .quick {
         margin: 12px 8px 0;
         display: grid;
@@ -455,32 +438,6 @@
         align-items: center;
       }
 
-      .prompt {
-        color: var(--warn);
-        font-weight: 900;
-      }
-
-      input[type="text"] {
-        width: 100%;
-        border-radius: 12px;
-        border: 1px solid rgba(72, 255, 161, 0.25);
-        background: rgba(0, 0, 0, 0.28);
-        color: var(--text);
-        padding: 10px 12px;
-        font: inherit;
-        outline: none;
-      }
-
-      .mode-pill {
-        border: 1px solid rgba(72, 255, 161, 0.22);
-        background: rgba(0, 0, 0, 0.22);
-        border-radius: 999px;
-        padding: 6px 10px;
-        color: var(--muted);
-        font-size: 12px;
-        white-space: nowrap;
-      }
-
       .muted2 {
         color: var(--muted2);
       }
@@ -620,21 +577,13 @@
       <main class="main">
         <aside class="panel nav" aria-label="navigation">
           <div class="title">SECTIONS</div>
-          <button type="button" data-view="overview" aria-current="page"><span>overview</span><span class="kbd">o</span></button>
-          <button type="button" data-view="phases"><span>phases</span><span class="kbd">p</span></button>
-          <button type="button" data-view="join"><span>join via ssh</span><span class="kbd">j</span></button>
-          <button type="button" data-view="economy"><span>tokens & games</span><span class="kbd">t</span></button>
-          <button type="button" data-view="prizes"><span>prizes & scoring</span><span class="kbd">r</span></button>
-          <button type="button" data-view="sponsors"><span>sponsors</span><span class="kbd">s</span></button>
-          <button type="button" data-view="faq"><span>faq</span><span class="kbd">?</span></button>
-
-          <div class="hint">
-            Looks like a terminal because the real event <span class="ok">is</span> a terminal.
-            <div style="margin-top: 8px">
-              Hotkeys: <span class="kbd">o</span> overview • <span class="kbd">p</span> phases • <span class="kbd">j</span> join •
-              <span class="kbd">t</span> tokens • <span class="kbd">r</span> prizes • <span class="kbd">s</span> sponsors • <span class="kbd">?</span> faq
-            </div>
-          </div>
+          <button type="button" data-view="overview" aria-current="page">overview</button>
+          <button type="button" data-view="phases">phases</button>
+          <button type="button" data-view="join">join via ssh</button>
+          <button type="button" data-view="economy">tokens & games</button>
+          <button type="button" data-view="prizes">prizes & scoring</button>
+          <button type="button" data-view="sponsors">sponsors</button>
+          <button type="button" data-view="faq">faq</button>
 
           <div class="quick">
             <div class="actions">
@@ -1036,7 +985,7 @@
               <b>GENERATED SCREENS</b>
               <small>Concept visuals (SSH TUI)</small>
             </div>
-            <small><span class="muted">click</span> • hotkeys work</small>
+            <small><span class="muted">click to preview</span></small>
           </div>
           <div class="screen-nav" role="toolbar" aria-label="screens">
             <button class="tag" type="button" data-screen="login" aria-pressed="true">login</button>
@@ -1050,22 +999,14 @@
           </div>
           <div class="screen" id="screen"></div>
           <div class="receipts" id="receipts">
-            receipt: <span class="ok">ready</span> • tip: type <code>open phases</code> in the command bar
+            <span class="muted">Select a screen above to preview the SSH TUI interface</span>
           </div>
         </aside>
       </main>
 
-      <footer class="bottombar" aria-label="command bar">
-        <div class="bottombar-inner">
-          <div class="prompt">luckhack&gt;</div>
-          <input
-            id="cmd"
-            type="text"
-            autocomplete="off"
-            spellcheck="false"
-            placeholder='Try: "open phases" • "open join" • "screen arena" • "copy ssh"'
-          />
-          <div class="mode-pill">TUI-first • prompt-second</div>
+      <footer class="bottombar">
+        <div class="bottombar-inner" style="justify-content: center;">
+          <div class="muted" style="font-size: 12px;">© 2026 LuckHack • SSH-Only Statistics Tournament</div>
         </div>
       </footer>
     </div>
@@ -1212,7 +1153,6 @@ logs export --format json</pre>
       const screenButtons = Array.from(document.querySelectorAll("[data-screen]"));
       const screenTags = Array.from(document.querySelectorAll(".tag[data-screen]"));
       const receipts = document.getElementById("receipts");
-      const cmdInput = document.getElementById("cmd");
 
       const screenTemplates = new Map(
         Array.from(document.querySelectorAll("template[id^='screen-']")).map((t) => [t.id.replace("screen-", ""), t])
@@ -1242,12 +1182,7 @@ logs export --format json</pre>
         }
         screenWrap.innerHTML = tpl.innerHTML;
         for (const tag of screenTags) tag.setAttribute("aria-pressed", tag.dataset.screen === name ? "true" : "false");
-        setReceipt(`screen ${name}`, "ok");
-      }
-
-      function focusInput() {
-        cmdInput.focus();
-        cmdInput.select();
+        setReceipt(`Viewing: ${name}`, "ok");
       }
 
       function copyText(text) {
@@ -1277,72 +1212,6 @@ logs export --format json</pre>
       navButtons.forEach((btn) => btn.addEventListener("click", () => setView(btn.dataset.view)));
       screenButtons.forEach((btn) => btn.addEventListener("click", () => setScreen(btn.dataset.screen)));
       document.getElementById("copySshBtn")?.addEventListener("click", copySsh);
-
-      const viewHotkeys = new Map([
-        ["o", "overview"],
-        ["p", "phases"],
-        ["j", "join"],
-        ["t", "economy"],
-        ["r", "prizes"],
-        ["s", "sponsors"],
-        ["?", "faq"],
-      ]);
-
-      document.addEventListener("keydown", (e) => {
-        if (e.defaultPrevented) return;
-        const active = document.activeElement;
-        const typing = active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA");
-        if (e.key === ":" && !typing) {
-          e.preventDefault();
-          focusInput();
-          setReceipt("command bar focused", "ok");
-          return;
-        }
-        if (typing) return;
-        const key = e.key.toLowerCase();
-        if (viewHotkeys.has(key)) {
-          e.preventDefault();
-          setView(viewHotkeys.get(key));
-        }
-      });
-
-      function runCommand(raw) {
-        const line = raw.trim();
-        if (!line) return;
-        const parts = line.split(/\s+/g);
-        const head = parts[0]?.toLowerCase();
-        const rest = parts.slice(1).join(" ");
-
-        if (head === "open" || head === "view") {
-          const name = (parts[1] || "").toLowerCase();
-          const normalized =
-            name === "token" || name === "tokens" ? "economy" : name === "join" || name === "ssh" ? "join" : name;
-          const known = panes.some((p) => p.dataset.view === normalized);
-          if (known) return setView(normalized);
-          setReceipt(`unknown view: ${name}`, "warn");
-          return;
-        }
-
-        if (head === "screen" || head === "demo") {
-          const name = (parts[1] || "").toLowerCase();
-          if (!name) return setReceipt('usage: screen <name> (e.g., "screen arena")', "warn");
-          setScreen(name);
-          return;
-        }
-
-        if (head === "copy" && rest.toLowerCase().includes("ssh")) return copySsh();
-        if (head === "ssh") return copySsh();
-        if (head === "help") return setView("faq");
-
-        setReceipt(`unknown command: ${line}`, "warn");
-      }
-
-      cmdInput.addEventListener("keydown", (e) => {
-        if (e.key !== "Enter") return;
-        const value = cmdInput.value;
-        cmdInput.value = "";
-        runCommand(value);
-      });
 
       // Default render
       setScreen("login");

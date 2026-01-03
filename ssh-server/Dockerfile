@@ -5,15 +5,20 @@ WORKDIR /app
 # Install dependencies
 RUN apk add --no-cache git
 
-# Copy go mod files
+# Copy go mod files and source
 COPY go.mod go.sum* ./
-RUN go mod download || go mod tidy
-
-# Copy source
 COPY . .
 
-# Build
-RUN CGO_ENABLED=0 GOOS=linux go build -o luckhack-ssh ./cmd/server
+# Fetch dependencies and build
+RUN go mod tidy && \
+    go get github.com/charmbracelet/bubbletea && \
+    go get github.com/charmbracelet/lipgloss && \
+    go get github.com/charmbracelet/log && \
+    go get github.com/charmbracelet/ssh && \
+    go get github.com/charmbracelet/wish && \
+    go get github.com/charmbracelet/wish/bubbletea && \
+    go get github.com/charmbracelet/wish/logging && \
+    CGO_ENABLED=0 GOOS=linux go build -o luckhack-ssh ./cmd/server
 
 # Runtime image
 FROM alpine:latest
