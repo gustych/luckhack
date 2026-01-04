@@ -351,8 +351,26 @@ func main() {
 			return completeLogin(ctx, team)
 		}),
 		wish.WithPasswordAuth(func(ctx ssh.Context, password string) bool {
-			teamID := ctx.User()
-			team, err := teamRegistry.GetByID(teamID)
+			user := ctx.User()
+
+			// Magic "demo" user: auto-register and login with NO password check
+			if user == "demo" {
+				// Create ephemeral team
+				suffix := time.Now().UnixNano() % 10000
+				teamName := fmt.Sprintf("Demo_%04d", suffix)
+				email := fmt.Sprintf("demo_%04d@luckhack.ch", suffix)
+
+				team, err := teamRegistry.Register(teamName, email, "")
+				if err != nil {
+					log.Error("Failed to register demo user", "error", err)
+					return false
+				}
+
+				ctx.SetValue("auth_method", "password")
+				return completeLogin(ctx, team)
+			}
+
+			team, err := teamRegistry.GetByID(user)
 			if err != nil {
 				log.Warn("Authentication failed",
 					"user", ctx.User(),
