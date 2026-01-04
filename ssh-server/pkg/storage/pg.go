@@ -89,8 +89,8 @@ func (r *pgTeamRepo) Create(ctx context.Context, team *Team) error {
 	defer tx.Rollback()
 
 	_, err = tx.ExecContext(ctx,
-		`INSERT INTO teams (id, name, email, status, created_at) VALUES ($1, $2, $3, $4, $5)`,
-		team.ID, team.Name, team.Email, team.Status, team.CreatedAt)
+		`INSERT INTO teams (id, name, email, status, login_token, created_at) VALUES ($1, $2, $3, $4, $5, $6)`,
+		team.ID, team.Name, team.Email, team.Status, team.LoginToken, team.CreatedAt)
 	if err != nil {
 		return fmt.Errorf("insert team: %w", err)
 	}
@@ -111,8 +111,8 @@ func (r *pgTeamRepo) Create(ctx context.Context, team *Team) error {
 func (r *pgTeamRepo) GetByID(ctx context.Context, id string) (*Team, error) {
 	team := &Team{}
 	err := r.db.QueryRowContext(ctx,
-		`SELECT id, name, email, status, created_at FROM teams WHERE id = $1`, id).
-		Scan(&team.ID, &team.Name, &team.Email, &team.Status, &team.CreatedAt)
+		`SELECT id, name, email, status, login_token, created_at FROM teams WHERE id = $1`, id).
+		Scan(&team.ID, &team.Name, &team.Email, &team.Status, &team.LoginToken, &team.CreatedAt)
 	if err == sql.ErrNoRows {
 		return nil, ErrNotFound
 	}
@@ -162,7 +162,7 @@ func (r *pgTeamRepo) AddSSHKey(ctx context.Context, teamID, publicKey, fingerpri
 
 func (r *pgTeamRepo) List(ctx context.Context) ([]*Team, error) {
 	rows, err := r.db.QueryContext(ctx,
-		`SELECT id, name, email, status, created_at FROM teams ORDER BY created_at`)
+		`SELECT id, name, email, status, login_token, created_at FROM teams ORDER BY created_at`)
 	if err != nil {
 		return nil, err
 	}
@@ -171,7 +171,7 @@ func (r *pgTeamRepo) List(ctx context.Context) ([]*Team, error) {
 	var teams []*Team
 	for rows.Next() {
 		team := &Team{}
-		if err := rows.Scan(&team.ID, &team.Name, &team.Email, &team.Status, &team.CreatedAt); err != nil {
+		if err := rows.Scan(&team.ID, &team.Name, &team.Email, &team.Status, &team.LoginToken, &team.CreatedAt); err != nil {
 			return nil, err
 		}
 		teams = append(teams, team)

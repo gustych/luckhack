@@ -78,9 +78,10 @@ func main() {
 	fmt.Printf("Email:       %s\n", team.Email)
 	fmt.Printf("Status:      %s\n", team.Status)
 	fmt.Printf("Created:     %s\n", team.CreatedAt.Format("2006-01-02 15:04:05"))
+	fmt.Printf("Login OTP:   %s (first-login password; rotate after key bind)\n", team.LoginToken)
 	fmt.Println()
 	fmt.Println("You can now connect to the SSH server with:")
-	fmt.Println("  ssh -p 2222 <username>@<server-host>")
+	fmt.Println("  ssh -p 2222 <team_id>@<server-host>   # use the OTP above as password on first login")
 	fmt.Println()
 	fmt.Println("To add additional SSH keys, use the 'team add-key' command once connected.")
 }

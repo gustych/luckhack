@@ -1,0 +1,14 @@
+[
+  {
+    "id": "team_0e6e59118c38773241be9b07fa1c3ab5",
+    "name": "megustas",
+    "email": "gueney.usta@icloud.com",
+    "ssh_public_keys": [
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICuWt+9aPjbCYtOw9pMwKSuZgGoeqB7ijlTN4w65s+Jv wgusta@luckhack",
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILHYriiszzWJAt9dVKBaY03MppZ2WUJzIImvfxJXFvnn version-bern-vps"
+    ],
+    "login_token": "5f0e92c6d4ab0f9e21b3",
+    "created_at": "2026-01-04T15:51:26.866452+01:00",
+    "status": "active"
+  }
+]

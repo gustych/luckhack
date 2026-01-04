@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS teams (
     name        TEXT NOT NULL,
     email       TEXT NOT NULL,
     status      TEXT NOT NULL DEFAULT 'active',
+    login_token TEXT,
     created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 

@@ -249,45 +249,29 @@ func main() {
 				return false
 			}
 
-			if team.Status != "active" {
-				log.Warn("Team not active",
-					"team_id", team.ID,
-					"team_name", team.Name,
-					"status", team.Status,
-				)
-				return false
-			}
-
-			// Get remote IP address
-			remoteAddr := ctx.RemoteAddr()
-			ipAddress := remoteAddr.String()
-			if tcpAddr, ok := remoteAddr.(*net.TCPAddr); ok {
-				ipAddress = tcpAddr.IP.String()
-			}
-
-			// Create session for this team
-			session, err := sessionManager.CreateSession(team.ID, team.Name, ipAddress)
+			ctx.SetValue("auth_method", "publickey")
+			ctx.SetValue("key_type", key.Type())
+			return completeLogin(ctx, team)
+		}),
+		wish.WithPasswordAuth(func(ctx ssh.Context, password string) bool {
+			teamID := ctx.User()
+			team, err := teamRegistry.GetByID(teamID)
 			if err != nil {
-				log.Error("Failed to create session",
-					"team_id", team.ID,
-					"error", err,
+				log.Warn("Authentication failed",
+					"user", ctx.User(),
+					"error", "team not found",
 				)
 				return false
 			}
-
-			// Store team info and session token in context for later use
-			ctx.SetValue("team_id", team.ID)
-			ctx.SetValue("team_name", team.Name)
-			ctx.SetValue("session_token", session.Token)
-			ctx.SetValue("session_id", session.ID)
-
-			log.Info("Authentication successful",
-				"team_id", team.ID,
-				"team_name", team.Name,
-				"session_id", session.ID,
-				"key_type", key.Type(),
-			)
-			return true
+			if team.LoginToken == "" || password != team.LoginToken {
+				log.Warn("Authentication failed",
+					"user", ctx.User(),
+					"error", "invalid login token",
+				)
+				return false
+			}
+			ctx.SetValue("auth_method", "password")
+			return completeLogin(ctx, team)
 		}),
 	)
 	if err != nil {
@@ -317,6 +301,45 @@ func main() {
 	if err := s.Shutdown(ctx); err != nil && !errors.Is(err, ssh.ErrServerClosed) {
 		log.Error("Could not stop server", "error", err)
 	}
+}
+
+func completeLogin(ctx ssh.Context, team *teams.Team) bool {
+	if team.Status != "active" {
+		log.Warn("Team not active",
+			"team_id", team.ID,
+			"team_name", team.Name,
+			"status", team.Status,
+		)
+		return false
+	}
+
+	remoteAddr := ctx.RemoteAddr()
+	ipAddress := remoteAddr.String()
+	if tcpAddr, ok := remoteAddr.(*net.TCPAddr); ok {
+		ipAddress = tcpAddr.IP.String()
+	}
+
+	session, err := sessionManager.CreateSession(team.ID, team.Name, ipAddress)
+	if err != nil {
+		log.Error("Failed to create session",
+			"team_id", team.ID,
+			"error", err,
+		)
+		return false
+	}
+
+	ctx.SetValue("team_id", team.ID)
+	ctx.SetValue("team_name", team.Name)
+	ctx.SetValue("session_token", session.Token)
+	ctx.SetValue("session_id", session.ID)
+
+	log.Info("Authentication successful",
+		"team_id", team.ID,
+		"team_name", team.Name,
+		"session_id", session.ID,
+		"method", ctx.Value("auth_method"),
+	)
+	return true
 }
 
 func teaHandler(s ssh.Session) (tea.Model, []tea.ProgramOption) {

@@ -33,6 +33,7 @@ type Team struct {
 	Name          string    `json:"name"`
 	Email         string    `json:"email"`
 	SSHPublicKeys []string  `json:"ssh_public_keys"`
+	LoginToken    string    `json:"login_token,omitempty"`
 	CreatedAt     time.Time `json:"created_at"`
 	Status        string    `json:"status"` // "active", "suspended", "banned"
 }
@@ -98,13 +99,22 @@ func (r *Registry) Load() error {
 	// Rebuild maps
 	r.teams = make(map[string]*Team)
 	r.keyIndex = make(map[string]string)
+	updated := false
 
 	for _, team := range teams {
+		if team.LoginToken == "" {
+			team.LoginToken = generateLoginToken()
+			updated = true
+		}
 		r.teams[team.ID] = team
 		for _, key := range team.SSHPublicKeys {
 			fingerprint := hashKey(key)
 			r.keyIndex[fingerprint] = team.ID
 		}
+	}
+
+	if updated {
+		_ = r.saveUnlocked()
 	}
 
 	return nil
@@ -160,6 +170,7 @@ func (r *Registry) Register(name, email, sshPublicKey string) (*Team, error) {
 			Name:          name,
 			Email:         email,
 			SSHPublicKeys: []string{sshPublicKey},
+			LoginToken:    generateLoginToken(),
 			CreatedAt:     now,
 			Status:        "active",
 		}
@@ -195,6 +206,7 @@ func (r *Registry) Register(name, email, sshPublicKey string) (*Team, error) {
 		Name:          name,
 		Email:         email,
 		SSHPublicKeys: []string{sshPublicKey},
+		LoginToken:    generateLoginToken(),
 		CreatedAt:     time.Now(),
 		Status:        "active",
 	}
@@ -348,6 +360,13 @@ func hashKey(key string) string {
 	return fmt.Sprintf("%x", sum[:])
 }
 
+// generateLoginToken creates a short-lived login token for first-time access.
+func generateLoginToken() string {
+	var b [12]byte
+	_, _ = rand.Read(b[:])
+	return hex.EncodeToString(b[:])
+}
+
 // toStorageTeam converts a domain Team to a storage Team
 func toStorageTeam(team *Team, fingerprint string) *storage.Team {
 	return &storage.Team{
@@ -355,6 +374,7 @@ func toStorageTeam(team *Team, fingerprint string) *storage.Team {
 		Name:          team.Name,
 		Email:         team.Email,
 		SSHPublicKeys: team.SSHPublicKeys,
+		LoginToken:    team.LoginToken,
 		CreatedAt:     team.CreatedAt,
 		Status:        team.Status,
 	}
@@ -367,6 +387,7 @@ func fromStorageTeam(team *storage.Team) *Team {
 		Name:          team.Name,
 		Email:         team.Email,
 		SSHPublicKeys: team.SSHPublicKeys,
+		LoginToken:    team.LoginToken,
 		CreatedAt:     team.CreatedAt,
 		Status:        team.Status,
 	}

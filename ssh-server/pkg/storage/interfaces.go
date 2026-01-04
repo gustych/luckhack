@@ -11,6 +11,7 @@ type Team struct {
 	Name          string
 	Email         string
 	SSHPublicKeys []string
+	LoginToken    string
 	CreatedAt     time.Time
 	Status        string
 }
