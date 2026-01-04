@@ -41,6 +41,7 @@ const (
 	sessionsFile = "sessions.json"
 	walletsFile  = "wallets.json"
 	ledgerFile   = "ledger.json"
+	dbURL        = ""
 )
 
 type persistenceConfig struct {
@@ -76,6 +77,7 @@ func main() {
 	}
 	if persistCfg.DBURL != "" {
 		log.Info("DB_URL detected (Postgres target) — storage still JSON until migrations are wired", "db_url", persistCfg.DBURL)
+		dbURL = persistCfg.DBURL
 	}
 
 	// Initialize team registry
