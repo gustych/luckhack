@@ -586,13 +586,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.countdown = 240 // 4 minutes
 				m.addLog("sys", "Phase changed to SETTLE", "warn")
 			case "SETTLE":
-				m.phase = "FORECAST"
-				m.countdown = 738 // 12:18
-				m.epoch++
-				if m.epoch > 6 {
-					m.epoch = 1
-				}
-				m.addLog("sys", fmt.Sprintf("Epoch %d started. Phase: FORECAST", m.epoch), "ok")
+				m.settleEpoch("auto")
 			}
 		}
 		return m, tickCmd()
@@ -855,7 +849,7 @@ func (m *model) executeCommand(cmd string) {
 	case "bounties":
 		m.handleBounties(parts)
 	case "settle":
-		m.handleSettle()
+		m.settleEpoch("manual")
 	case "team":
 		m.handleTeam(parts)
 	case "session":
@@ -1297,16 +1291,19 @@ func (m *model) handleBounties(parts []string) {
 	m.addLog("err", "Unknown bounties subcommand. Use: bounties list | bounties submit", "bad")
 }
 
-func (m *model) handleSettle() {
+func (m *model) settleEpoch(reason string) {
 	combined := scoring.Combined(scoring.Card{
 		ForecastScore: m.forecastScore,
 		GameScore:     m.score,
 		Cost:          m.cost,
 		MT:            m.mt,
 	})
-
-	m.addLog("ok", fmt.Sprintf("Epoch %d settled. CombinedScore=%d (forecast=%d, game=%d, cost=%.3f, mt=%d)",
-		m.epoch, combined, m.forecastScore, m.score, m.cost, m.mt), "ok")
+	msg := fmt.Sprintf("Epoch %d settled. CombinedScore=%d (forecast=%d, game=%d, cost=%.3f, mt=%d)",
+		m.epoch, combined, m.forecastScore, m.score, m.cost, m.mt)
+	if reason != "" {
+		msg = fmt.Sprintf("%s [%s]", msg, reason)
+	}
+	m.addLog("ok", msg, "ok")
 	m.phase = "FORECAST"
 	m.countdown = 738
 	m.epoch++

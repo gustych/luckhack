@@ -36,7 +36,7 @@ LuckHack has completed its security foundation with team registration, session m
 | Protocol Simulators | BLOCKING | Only hardcoded names, no logic |
 | Scoring Engine | BLOCKING | CombinedScore stubbed (forecast + game - cost), no real calc |
 | Epoch Settlement | BLOCKING | Manual `settle` command stub; no auto settlement |
-| Token Economy | HIGH | AT/MT ledger stub (JSON) + auctions stub; bounties/duel queues stubbed; scoring missing |
+| Token Economy | HIGH | AT/MT ledger stub (JSON), auctions stub, bounties manager stub, duel queue stub; scoring still missing |
 | Database | MEDIUM | JSON files only, no PostgreSQL |
 | Payment Integration | MEDIUM | Manual + stub ETH quotes (no chain monitor) |
 
@@ -75,8 +75,8 @@ PHASE 3 (WEEKS 6-7): TOKEN ECONOMY & PAYMENTS
 ├── ETH Payment Integration (4 days) ← NEW
 ├── AT/MT Ledger (2 days) [TUI mock ledger done; backend JSON ledger stub live]
 ├── Auction House (2 days) [Sealed uniform stub in pkg/auction]
-├── Bounty Board (2 days) [stubbed manager + validator hooks]
-└── Duel System (2 days) [FIFO queue stub with per-team cap]
+├── Bounty Board (2 days) [stubbed manager + validator hooks wired to command]
+└── Duel System (2 days) [FIFO queue stub with per-team cap + commands]
 
 PHASE 4 (WEEK 8): ADMIN & POLISH
 ├── Admin Commands (3 days)
