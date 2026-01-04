@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
@@ -1319,6 +1320,14 @@ func (m *model) handleBounties(parts []string) {
 }
 
 func (m *model) handleAdmin(parts []string) {
+	type backupBundle struct {
+		Teams     json.RawMessage `json:"teams"`
+		Sessions  json.RawMessage `json:"sessions"`
+		Wallets   json.RawMessage `json:"wallets"`
+		Ledger    json.RawMessage `json:"ledger"`
+		Timestamp time.Time       `json:"timestamp"`
+	}
+
 	if len(parts) < 2 {
 		m.addLog("err", "Usage: admin <backup|restore> --file <path>", "bad")
 		return
@@ -1329,9 +1338,50 @@ func (m *model) handleAdmin(parts []string) {
 	}
 	switch parts[1] {
 	case "backup":
-		m.addLog("warn", fmt.Sprintf("Backup placeholder: would save to %s", file), "warn")
+		bundle := backupBundle{Timestamp: time.Now()}
+		if data, err := os.ReadFile(teamsFile); err == nil {
+			bundle.Teams = data
+		}
+		if data, err := os.ReadFile(sessionsFile); err == nil {
+			bundle.Sessions = data
+		}
+		if data, err := os.ReadFile(walletsFile); err == nil {
+			bundle.Wallets = data
+		}
+		if data, err := os.ReadFile(ledgerFile); err == nil {
+			bundle.Ledger = data
+		}
+
+		raw, err := json.MarshalIndent(bundle, "", "  ")
+		if err != nil {
+			m.addLog("err", fmt.Sprintf("Backup failed: %v", err), "bad")
+			return
+		}
+		if err := os.WriteFile(file, raw, 0600); err != nil {
+			m.addLog("err", fmt.Sprintf("Backup write failed: %v", err), "bad")
+			return
+		}
+		m.addLog("ok", fmt.Sprintf("Backup saved to %s", file), "ok")
 	case "restore":
-		m.addLog("warn", fmt.Sprintf("Restore placeholder: would load from %s", file), "warn")
+		raw, err := os.ReadFile(file)
+		if err != nil {
+			m.addLog("err", fmt.Sprintf("Restore failed: %v", err), "bad")
+			return
+		}
+		var bundle backupBundle
+		if err := json.Unmarshal(raw, &bundle); err != nil {
+			m.addLog("err", fmt.Sprintf("Invalid backup: %v", err), "bad")
+			return
+		}
+		_ = os.WriteFile(teamsFile, bundle.Teams, 0600)
+		_ = os.WriteFile(sessionsFile, bundle.Sessions, 0600)
+		_ = os.WriteFile(walletsFile, bundle.Wallets, 0600)
+		_ = os.WriteFile(ledgerFile, bundle.Ledger, 0600)
+		_ = teamRegistry.Load()
+		_ = sessionManager.Load()
+		_ = walletRegistry.Load()
+		_ = tokenLedger.Load()
+		m.addLog("ok", fmt.Sprintf("Restore complete from %s", file), "ok")
 	default:
 		m.addLog("err", "Unknown admin subcommand. Use: backup | restore", "bad")
 	}

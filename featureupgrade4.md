@@ -39,7 +39,7 @@ LuckHack has completed its security foundation with team registration, session m
 | Token Economy | HIGH | AT/MT ledger stub (JSON), auctions stub, bounties manager stub, duel queue stub; scoring still missing |
 | Database | MEDIUM | JSON files only, Postgres config stub (no migration) |
 | Payment Integration | MEDIUM | Manual + stub ETH quotes, chain monitor stub (no RPC) |
-| Backups | LOW | Admin backup/restore placeholders only |
+| Backups | LOW | Admin backup/restore writes JSON bundle; minimal, no DB |
 
 ---
 
