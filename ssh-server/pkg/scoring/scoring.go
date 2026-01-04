@@ -17,19 +17,30 @@ type ProtocolState struct {
 	ForecastEV int
 	ForecastSD int
 	HasForecast bool
+	Name       string
 }
 
 // Calculate computes forecast/game scores from protocol state and spend cost.
 // This is a deterministic placeholder to unblock integration: forecast score
-// rewards submitted forecasts with tighter (lower) SD; game score rewards share of pool.
-func Calculate(protos []ProtocolState, cost float64, mt int) Card {
+// uses a simplified log score against protocol outcomes; game score rewards share of pool.
+func Calculate(protos []ProtocolState, outcomes map[string]float64, cost float64, mt int) Card {
 	card := Card{Cost: cost, MT: mt}
 
 	for _, p := range protos {
 		if p.HasForecast {
-			// Reward calibrated submissions: tighter SD yields more points, capped.
-			score := 40 + int(math.Max(0, 100-float64(p.ForecastSD))) // 0-160
-			card.ForecastScore += score
+			outcome := outcomes[p.Name]
+			// Simple log score approximation for normal forecast (no constants).
+			if p.ForecastSD > 0 {
+				diff := float64(outcome-p.ForecastEV) / float64(p.ForecastSD)
+				logScore := -0.5 * diff * diff
+				score := int(math.Round(120 + logScore*40))
+				if score < 0 {
+					score = 0
+				}
+				card.ForecastScore += score
+			} else {
+				card.ForecastScore += 0
+			}
 		}
 
 		if p.Pool > 0 && p.Share > 0 {

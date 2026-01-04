@@ -18,6 +18,7 @@ import (
 	"luckhack-ssh/pkg/scoring"
 	"luckhack-ssh/pkg/sessions"
 	"luckhack-ssh/pkg/teams"
+	"luckhack-ssh/pkg/protocols"
 	"luckhack-ssh/pkg/validation"
 	"luckhack-ssh/pkg/wallets"
 	"luckhack-ssh/pkg/duel"
@@ -1293,10 +1294,12 @@ func (m *model) handleBounties(parts []string) {
 
 func (m *model) settleEpoch(reason string) {
 	var protos []scoring.ProtocolState
+	var outcomesInput []protocols.Outcome
 	for _, p := range m.protocols {
 		ps := scoring.ProtocolState{
-			Pool:       p.pool,
-			Share:      p.share,
+			Name:        p.name,
+			Pool:        p.pool,
+			Share:       p.share,
 			HasForecast: p.forecast != nil,
 		}
 		if p.forecast != nil {
@@ -1304,9 +1307,12 @@ func (m *model) settleEpoch(reason string) {
 			ps.ForecastSD = p.forecast.sd
 		}
 		protos = append(protos, ps)
+		outcomesInput = append(outcomesInput, protocols.Outcome{Name: p.name, Pool: p.pool, Share: p.share})
 	}
 
-	card := scoring.Calculate(protos, m.cost, m.mt)
+	outcomes := protocols.Resolve(m.epoch, outcomesInput)
+
+	card := scoring.Calculate(protos, outcomes, m.cost, m.mt)
 	m.forecastScore = card.ForecastScore
 	m.score = card.GameScore
 
