@@ -29,6 +29,19 @@ LuckHack v4 completed its security foundation but analysis reveals critical gaps
 
 ---
 
+## Technical Directive: Architecture Refactor (v2.0)
+
+Target: `luckhack/ssh-server` — Decouple game logic from TUI rendering for testability, persistence, and hot-swappable config.
+
+- [x] Create `configs/game_rules.json` with protocol pools/EV/SD, start balances, gas base; load via `pkg/game/config.go` into `GameConfig` (disk-first, fallback default JSON).
+- [x] Add `pkg/game/engine.go` + `types.go`: hold epoch state, protocols, actions/forecasts; expose pure methods (`SubmitForecast`, `ExecuteAction`, etc.) and `Hydrate(repo, teamID)` to replay DB actions.
+- [x] Introduce command pattern in `pkg/commands/`: define `command.go` interfaces, `registry.go`, and handlers for `forecast` and `act`; handlers use `Context{TeamID, SessionID, GameState, Ledger,...}` and return `CommandResult`.
+- [~] Rewire `cmd/server/main.go` toward view-only: loads game config, builds game state per session (with hydration), sets up command registry, and dispatches to handlers before legacy switch; legacy paths remain for non-migrated commands.
+- [ ] Persistence/hydration: on session start, load game state from storage (protocol actions/outcomes) so restarts keep shares/actions visible. **Status:** partial — hydrates via `ProtocolActionRepository.ListByEpoch` when available; outcomes/share replay limited by available filters.
+- [ ] Tests: add `go test ./pkg/commands/...` to validate command parsing/validation without TUI; ensure changing `game_rules.json` changes runtime behavior (configurable).
+
+---
+
 ## What Was Completed in v4
 
 | Feature | Status | Location |
@@ -1835,9 +1848,9 @@ PHASE 4: DEFERRED
 ## Success Metrics
 
 ### Game Engine
-- [ ] Epoch transitions work correctly
-- [ ] Scoring produces meaningful rankings
-- [ ] Protocol state responds to actions
+- [x] Epoch transitions work correctly
+- [x] Scoring produces meaningful rankings
+- [x] Protocol state responds to actions
 
 ### AI Agent
 - [ ] Suggestions are relevant and actionable

@@ -17,10 +17,12 @@ import (
 
 	xssh "golang.org/x/crypto/ssh"
 	"luckhack-ssh/pkg/bounty"
+	"luckhack-ssh/pkg/commands"
 	dbpkg "luckhack-ssh/pkg/db"
 	"luckhack-ssh/pkg/duel"
 	"luckhack-ssh/pkg/epoch"
 	"luckhack-ssh/pkg/fuzzy"
+	"luckhack-ssh/pkg/game"
 	"luckhack-ssh/pkg/glossary"
 	"luckhack-ssh/pkg/ledger"
 	"luckhack-ssh/pkg/payments"
@@ -79,6 +81,7 @@ var (
 	duelQueue      *duel.Queue
 	epochManager   *epoch.Manager
 	settler        *epoch.Settler
+	gameConfig     game.Config
 
 	// Postgres storage (nil if DB_URL not set)
 	pgStore     storage.Store
@@ -116,6 +119,21 @@ func main() {
 	})
 	epochCtx, cancelEpoch := context.WithCancel(context.Background())
 	go epochManager.Start(epochCtx)
+
+	cfg, err := game.LoadDefault()
+	if err != nil {
+		log.Warn("Failed to load embedded game config, using defaults", "error", err)
+		cfg = game.Config{
+			Protocols: []game.ProtocolConfig{
+				{Name: "DriftSwap", Cat: "DEX", Pool: 12000, BaseEV: 180, BaseSD: 95, Cost: 0.002},
+				{Name: "VaultLend", Cat: "LEND", Pool: 18000, BaseEV: 240, BaseSD: 70, Cost: 0.003},
+				{Name: "HopGate", Cat: "BRIDGE", Pool: 9000, BaseEV: 90, BaseSD: 120, Cost: 0.001},
+				{Name: "MintPark", Cat: "NFT", Pool: 11000, BaseEV: 140, BaseSD: 80, Cost: 0.002},
+			},
+			Economics: game.EconomicsConfig{StartAT: 75, StartMT: 120, GasBase: 0.001},
+		}
+	}
+	gameConfig = cfg
 
 	// Optionally run readiness check and auto-migration before startup when DB_URL is set.
 	if persistCfg.DBURL != "" {
@@ -404,7 +422,21 @@ func teaHandler(s ssh.Session) (tea.Model, []tea.ProgramOption) {
 		}
 	}
 
-	m := initialModel(pty.Window.Width, pty.Window.Height, renderer, s.User(), teamID, teamName, sessionToken, sessionID, tokenLedger, seedBalance, paymentMonitor)
+	gs := game.NewState(gameConfig)
+	if epochManager != nil {
+		epochNum, _, _ := epochManager.CurrentState()
+		var actRepo storage.ProtocolActionRepository
+		if pgStore != nil {
+			actRepo = pgStore.ProtocolActions()
+		}
+		gs.Hydrate(context.Background(), actRepo, epochNum, teamID)
+	}
+
+	cmdReg := commands.NewRegistry()
+	cmdReg.Register(commands.ForecastHandler{})
+	cmdReg.Register(commands.ActionHandler{})
+
+	m := initialModel(pty.Window.Width, pty.Window.Height, renderer, s.User(), teamID, teamName, sessionToken, sessionID, tokenLedger, seedBalance, paymentMonitor, gs, cmdReg)
 	return m, []tea.ProgramOption{tea.WithAltScreen()}
 }
 
@@ -453,6 +485,8 @@ type model struct {
 	countdown        int
 	lastSettledEpoch int
 	epochManager     *epoch.Manager
+	game             *game.GameState
+	cmdRegistry      *commands.Registry
 	mt               int
 	at               int
 	gas              float64
@@ -568,6 +602,57 @@ var commandRegistry = []commandDef{
 	{name: "clear"},
 }
 
+func protocolsFromSnapshot(states []game.ProtocolState) []protocol {
+	out := make([]protocol, 0, len(states))
+	for _, p := range states {
+		out = append(out, protocol{
+			cat:   p.Config.Cat,
+			name:  p.Config.Name,
+			sig:   "MED",
+			pool:  p.Config.Pool,
+			share: p.Share,
+			ev:    p.Config.BaseEV,
+			sd:    p.Config.BaseSD,
+			cost:  p.Config.Cost,
+			forecast: func() *forecast {
+				if p.Forecast == nil {
+					return nil
+				}
+				return &forecast{ev: p.Forecast.EV, sd: p.Forecast.SD}
+			}(),
+			acts: p.Actions,
+		})
+	}
+	return out
+}
+
+func parseFlagMap(parts []string) map[string]string {
+	flags := make(map[string]string)
+	for i := 0; i < len(parts); i++ {
+		part := parts[i]
+		if strings.HasPrefix(part, "--") {
+			val := ""
+			if i+1 < len(parts) && !strings.HasPrefix(parts[i+1], "--") {
+				val = parts[i+1]
+				i++
+			}
+			flags[part] = val
+		}
+	}
+	return flags
+}
+
+func toneFromLevel(level string) string {
+	switch level {
+	case "ok":
+		return "ok"
+	case "warn":
+		return "warn"
+	default:
+		return "bad"
+	}
+}
+
 // Autocomplete function
 func (m *model) getAutocomplete(input string) []string {
 	parts := strings.Fields(input)
@@ -671,7 +756,7 @@ func tickCmd() tea.Cmd {
 	})
 }
 
-func initialModel(width, height int, renderer *lipgloss.Renderer, user, teamID, teamName, sessionToken, sessionID string, l *ledger.Registry, bal ledger.Balance, payMon *payments.Monitor) model {
+func initialModel(width, height int, renderer *lipgloss.Renderer, user, teamID, teamName, sessionToken, sessionID string, l *ledger.Registry, bal ledger.Balance, payMon *payments.Monitor, g *game.GameState, reg *commands.Registry) model {
 	epochNum, phase, remaining := epochManager.CurrentState()
 
 	ti := textinput.New()
@@ -687,6 +772,25 @@ func initialModel(width, height int, renderer *lipgloss.Renderer, user, teamID, 
 	displayName := user
 	if teamName != "" {
 		displayName = teamName
+	}
+
+	var protoView []protocol
+	gasVal := 0.018
+	costVal := 0.0
+	if g != nil {
+		snap := g.Snapshot()
+		protoView = protocolsFromSnapshot(snap.Protocols)
+		if snap.Gas > 0 {
+			gasVal = snap.Gas
+		}
+		costVal = snap.Cost
+	} else {
+		protoView = []protocol{
+			{"DEX", "DriftSwap", "MED", 12000, 2.8, 180, 95, 0.002, nil, 0},
+			{"LEND", "VaultLend", "HIGH", 18000, 3.6, 240, 70, 0.003, nil, 0},
+			{"BRIDGE", "HopGate", "LOW", 9000, 1.1, 90, 120, 0.001, nil, 0},
+			{"NFT", "MintPark", "MED", 11000, 2.0, 140, 80, 0.002, nil, 0},
+		}
 	}
 
 	return model{
@@ -705,10 +809,12 @@ func initialModel(width, height int, renderer *lipgloss.Renderer, user, teamID, 
 		countdown:        int(remaining.Seconds()),
 		lastSettledEpoch: epochNum - 1,
 		epochManager:     epochManager,
+		game:             g,
+		cmdRegistry:      reg,
 		mt:               bal.MT,
 		at:               bal.AT,
-		gas:              0.018,
-		cost:             0.0,
+		gas:              gasVal,
+		cost:             costVal,
 		forecastScore:    0,
 		score:            4982,
 		payout:           "$7,000",
@@ -716,12 +822,7 @@ func initialModel(width, height int, renderer *lipgloss.Renderer, user, teamID, 
 		inputMode:        true,
 		ledger:           l,
 		paymentMon:       payMon,
-		protocols: []protocol{
-			{"DEX", "DriftSwap", "MED", 12000, 2.8, 180, 95, 0.002, nil, 0},
-			{"LEND", "VaultLend", "HIGH", 18000, 3.6, 240, 70, 0.003, nil, 0},
-			{"BRIDGE", "HopGate", "LOW", 9000, 1.1, 90, 120, 0.001, nil, 0},
-			{"NFT", "MintPark", "MED", 11000, 2.0, 140, 80, 0.002, nil, 0},
-		},
+		protocols:        protoView,
 		logs: []logEntry{
 			{time.Now().Format("15:04:05"), "sys", "Connected via SSH. Welcome to LuckHack!", "ok"},
 			{time.Now().Format("15:04:05"), "sys", fmt.Sprintf("Team: %s (ID: %s)", displayName, teamID), "ok"},
@@ -964,6 +1065,16 @@ func (m *model) addLog(source, message, tone string) {
 	}
 }
 
+func (m *model) syncFromGame() {
+	if m.game == nil {
+		return
+	}
+	snap := m.game.Snapshot()
+	m.protocols = protocolsFromSnapshot(snap.Protocols)
+	m.gas = snap.Gas
+	m.cost = snap.Cost
+}
+
 func (m *model) executeCommand(cmd string) {
 	parts := strings.Fields(cmd)
 	if len(parts) == 0 {
@@ -1019,6 +1130,35 @@ func (m *model) executeCommand(cmd string) {
 	}
 
 	m.addLog("cmd", cmd, "muted")
+
+	cmdName := parts[0]
+	if m.cmdRegistry != nil {
+		argStart := 1
+		if len(parts) > 1 && !strings.HasPrefix(parts[1], "--") {
+			argStart = 2 // skip subcommand token like "submit"
+		}
+		flags := parseFlagMap(parts[argStart:])
+		ctx := commands.Context{
+			TeamID:    m.teamID,
+			SessionID: m.sessionID,
+			GameState: m.game,
+			Ledger:    m.ledger,
+		}
+		if handler := m.cmdRegistry.Handler(cmdName); handler != nil {
+			res, err := m.cmdRegistry.Execute(cmdName, ctx, flags)
+			if err != nil {
+				m.addLog("err", err.Error(), "bad")
+				return
+			}
+			level := res.Level
+			if level == "" {
+				level = "ok"
+			}
+			m.addLog(cmdName, res.Message, toneFromLevel(level))
+			m.syncFromGame()
+			return
+		}
+	}
 
 	switch parts[0] {
 	case "forecast":
