@@ -43,6 +43,10 @@ const (
 	ledgerFile   = "ledger.json"
 )
 
+type persistenceConfig struct {
+	DBURL string
+}
+
 // Colors matching the web TUI
 var (
 	colorAccent  = lipgloss.Color("#48ffa1")
@@ -67,6 +71,13 @@ var (
 )
 
 func main() {
+	persistCfg := persistenceConfig{
+		DBURL: os.Getenv("DB_URL"),
+	}
+	if persistCfg.DBURL != "" {
+		log.Info("DB_URL detected (Postgres target) — storage still JSON until migrations are wired", "db_url", persistCfg.DBURL)
+	}
+
 	// Initialize team registry
 	registry, err := teams.NewRegistry(teamsFile)
 	if err != nil {
