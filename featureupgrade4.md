@@ -71,7 +71,8 @@ PHASE 2 (WEEKS 4-5): UX QUICK WINS [PARALLEL]
 ├── Onboarding Checklist (2 days)
 └── Action Feedback Loop (2 days)
 
-PHASE 3 (WEEKS 6-7): TOKEN ECONOMY
+PHASE 3 (WEEKS 6-7): TOKEN ECONOMY & PAYMENTS
+├── ETH Payment Integration (4 days) ← NEW
 ├── AT/MT Ledger (2 days)
 ├── Auction House (2 days)
 ├── Bounty Board (2 days)
@@ -513,11 +514,12 @@ func initDemoMode(m *model) {
 
 #### Acceptance Criteria
 - [ ] `--demo` flag starts demo mode (backend pending)
-- [x] Clear "DEMO MODE" badge in UI
+- [x] Clear "DEMO MODE" badge in UI (mock)
 - [x] 5 AI competitors with different strategies (mocked list)
 - [x] Fast epochs (2 min vs hours) — simulated speed factor in mock
 - [x] No wallet/payment requirements (mock assumes demo mode)
 - [x] Leaderboard updates with simulated scores (mock recompute)
+- [x] Demo commands: reset, speed, opponents (mock)
 
 ---
 
