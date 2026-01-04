@@ -380,8 +380,8 @@ if m.isFirstConnection && !m.checklistComplete() {
 - [x] Checklist shows on first connection (TUI mock auto-opens)
 - [x] Each item shows status (done/not done)
 - [x] Each item shows how to complete it
-- [ ] "Ready to play" message when all complete (pending in mock)
-- [ ] Can skip with 'q' or proceed to arena with 'a' (pending hotkey)
+- [x] "Ready to play" message when all complete (mock)
+- [x] Can skip with 'q' or proceed to arena with 'a' (mock hotkeys)
 
 ---
 

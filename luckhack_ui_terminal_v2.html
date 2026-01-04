@@ -247,6 +247,11 @@
         cursor: help;
       }
 
+      .ready {
+        color: var(--accent);
+        font-weight: 800;
+      }
+
       .box {
         margin-top: 12px;
         border: 1px dashed rgba(72, 255, 161, 0.35);
@@ -989,6 +994,7 @@
       let history = [];
       let historyIndex = -1;
       let pendingPlan = null;
+      let currentView = "arena";
 
       const commandCatalog = [
         "forecast submit --protocol DriftSwap --ev 180 --sd 95",
@@ -1026,6 +1032,7 @@
         payment: false,
         rules: false,
       };
+      let onboardingComplete = false;
       let demoMode = true;
       let demoSpeed = 1;
       const demoOpponents = [
@@ -1282,6 +1289,7 @@
       function setView(key) {
         navButtons.forEach((b) => b.setAttribute("aria-current", b.dataset.view === key ? "page" : "false"));
         views.forEach((v, k) => (v.style.display = k === key ? "block" : "none"));
+        currentView = key;
       }
 
       navButtons.forEach((btn) => btn.addEventListener("click", () => setView(btn.dataset.view)));
@@ -1459,9 +1467,10 @@
           if (!done) allDone = false;
         }
         if (hint) {
-          hint.textContent = allDone ? "🎮 You're ready. Press 'a' to enter arena." : "⚠️ complete all items to unlock the arena.";
-          hint.className = allDone ? "hint ok" : "hint warn";
+          hint.textContent = allDone ? "🎮 You're ready. Press 'a' to enter arena." : "⚠️ complete all items to unlock the arena. (q=skip)";
+          hint.className = allDone ? "hint ready" : "hint warn";
         }
+        onboardingComplete = allDone;
         return allDone;
       }
 
@@ -1849,6 +1858,22 @@
           e.preventDefault();
           setView(target);
           out("sys", `view=${target}`, "muted");
+          return;
+        }
+
+        if (currentView === "onboarding") {
+          if (key === "q") {
+            setView("arena");
+            out("sys", "onboarding skipped (q)", "muted");
+          }
+          if (key === "a") {
+            if (onboardingComplete) {
+              setView("arena");
+              out("sys", "onboarding complete; entering arena", "ok");
+            } else {
+              out("warn", "complete checklist first (q=skip)", "warn");
+            }
+          }
         }
       });
 
