@@ -1292,12 +1292,25 @@ func (m *model) handleBounties(parts []string) {
 }
 
 func (m *model) settleEpoch(reason string) {
-	combined := scoring.Combined(scoring.Card{
-		ForecastScore: m.forecastScore,
-		GameScore:     m.score,
-		Cost:          m.cost,
-		MT:            m.mt,
-	})
+	var protos []scoring.ProtocolState
+	for _, p := range m.protocols {
+		ps := scoring.ProtocolState{
+			Pool:       p.pool,
+			Share:      p.share,
+			HasForecast: p.forecast != nil,
+		}
+		if p.forecast != nil {
+			ps.ForecastEV = p.forecast.ev
+			ps.ForecastSD = p.forecast.sd
+		}
+		protos = append(protos, ps)
+	}
+
+	card := scoring.Calculate(protos, m.cost, m.mt)
+	m.forecastScore = card.ForecastScore
+	m.score = card.GameScore
+
+	combined := scoring.Combined(card)
 	msg := fmt.Sprintf("Epoch %d settled. CombinedScore=%d (forecast=%d, game=%d, cost=%.3f, mt=%d)",
 		m.epoch, combined, m.forecastScore, m.score, m.cost, m.mt)
 	if reason != "" {
