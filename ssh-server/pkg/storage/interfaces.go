@@ -106,6 +106,17 @@ type ProtocolOutcome struct {
 	CreatedAt time.Time
 }
 
+// ProtocolAction stores a single act command for audit/replay.
+type ProtocolAction struct {
+	ID        int
+	Epoch     int
+	TeamID    string
+	Protocol  string
+	Kind      string
+	Amount    int
+	CreatedAt time.Time
+}
+
 // WalletOperation is an audit log entry.
 type WalletOperation struct {
 	ID            string
@@ -188,6 +199,12 @@ type ProtocolOutcomeRepository interface {
 	GetLatestEpoch(ctx context.Context) (int, error)
 }
 
+// ProtocolActionRepository defines action audit operations.
+type ProtocolActionRepository interface {
+	Append(ctx context.Context, action *ProtocolAction) error
+	ListByEpoch(ctx context.Context, epoch int, limit int) ([]*ProtocolAction, error)
+}
+
 // Store aggregates all repositories.
 type Store interface {
 	Teams() TeamRepository
@@ -197,5 +214,6 @@ type Store interface {
 	Bounties() BountyRepository
 	Duels() DuelRepository
 	ProtocolOutcomes() ProtocolOutcomeRepository
+	ProtocolActions() ProtocolActionRepository
 	Close() error
 }

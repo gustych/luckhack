@@ -26,6 +26,7 @@ type PgStore struct {
 	bounties *pgBountyRepo
 	duels    *pgDuelRepo
 	outcomes *pgOutcomeRepo
+	actions  *pgActionRepo
 }
 
 // NewPgStore creates a new PostgreSQL-backed store.
@@ -51,6 +52,7 @@ func NewPgStore(dbURL string) (*PgStore, error) {
 	s.bounties = &pgBountyRepo{db: db}
 	s.duels = &pgDuelRepo{db: db}
 	s.outcomes = &pgOutcomeRepo{db: db}
+	s.actions = &pgActionRepo{db: db}
 
 	return s, nil
 }
@@ -62,6 +64,7 @@ func (s *PgStore) Ledger() LedgerRepository                    { return s.ledger
 func (s *PgStore) Bounties() BountyRepository                  { return s.bounties }
 func (s *PgStore) Duels() DuelRepository                       { return s.duels }
 func (s *PgStore) ProtocolOutcomes() ProtocolOutcomeRepository { return s.outcomes }
+func (s *PgStore) ProtocolActions() ProtocolActionRepository   { return s.actions }
 func (s *PgStore) Close() error                                { return s.db.Close() }
 
 func fingerprintKey(key string) string {
@@ -724,4 +727,41 @@ func (r *pgOutcomeRepo) GetLatestEpoch(ctx context.Context) (int, error) {
 	err := r.db.QueryRowContext(ctx,
 		`SELECT COALESCE(MAX(epoch), 0) FROM protocol_outcomes`).Scan(&epoch)
 	return epoch, err
+}
+
+// --- Protocol Action Repository ---
+
+type pgActionRepo struct {
+	db *sql.DB
+}
+
+func (r *pgActionRepo) Append(ctx context.Context, a *ProtocolAction) error {
+	_, err := r.db.ExecContext(ctx,
+		`INSERT INTO protocol_actions (epoch, team_id, protocol, kind, amount, created_at)
+		 VALUES ($1, $2, $3, $4, $5, $6)`,
+		a.Epoch, a.TeamID, a.Protocol, a.Kind, a.Amount, a.CreatedAt)
+	return err
+}
+
+func (r *pgActionRepo) ListByEpoch(ctx context.Context, epoch int, limit int) ([]*ProtocolAction, error) {
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT id, epoch, team_id, protocol, kind, amount, created_at
+		 FROM protocol_actions
+		 WHERE epoch = $1
+		 ORDER BY created_at DESC
+		 LIMIT $2`, epoch, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var acts []*ProtocolAction
+	for rows.Next() {
+		a := &ProtocolAction{}
+		if err := rows.Scan(&a.ID, &a.Epoch, &a.TeamID, &a.Protocol, &a.Kind, &a.Amount, &a.CreatedAt); err != nil {
+			return nil, err
+		}
+		acts = append(acts, a)
+	}
+	return acts, rows.Err()
 }

@@ -125,4 +125,16 @@ CREATE TABLE IF NOT EXISTS protocol_outcomes (
     UNIQUE (epoch, name)
 );
 
+CREATE TABLE IF NOT EXISTS protocol_actions (
+    id         SERIAL PRIMARY KEY,
+    epoch      INT NOT NULL,
+    team_id    TEXT NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+    protocol   TEXT NOT NULL,
+    kind       TEXT NOT NULL,
+    amount     INT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_protocol_actions_epoch ON protocol_actions(epoch, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_protocol_actions_team ON protocol_actions(team_id, created_at DESC);
+
 COMMIT;

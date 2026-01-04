@@ -1247,6 +1247,19 @@ func (m *model) handleAct(parts []string) {
 				Kind:     action,
 				Amount:   amount,
 			})
+			if pgStore != nil {
+				ctx := context.Background()
+				if err := pgStore.ProtocolActions().Append(ctx, &storage.ProtocolAction{
+					Epoch:     m.epoch,
+					TeamID:    m.teamID,
+					Protocol:  protocol,
+					Kind:      action,
+					Amount:    amount,
+					CreatedAt: time.Now(),
+				}); err != nil {
+					log.Warn("Failed to persist action", "protocol", protocol, "action", action, "error", err)
+				}
+			}
 			m.addLog("ok", fmt.Sprintf("Action executed: %s %s amount=%d (+%d pts)", protocol, action, amount, points), "ok")
 			return
 		}
