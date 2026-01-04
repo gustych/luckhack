@@ -1165,12 +1165,7 @@ func (m *model) executeCommand(cmd string) {
 		}
 	}
 
-	switch parts[0] {
-	case "glossary":
-		m.handleGlossary(parts)
-	default:
-		m.addLog("err", fmt.Sprintf("Unknown command: %s. Type 'help' for commands.", parts[0]), "bad")
-	}
+	m.addLog("err", fmt.Sprintf("Unknown command: %s. Type 'help' for commands.", parts[0]), "bad")
 }
 
 func (m *model) handleView(name string) {
