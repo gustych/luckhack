@@ -116,6 +116,30 @@
         color: var(--warn);
       }
 
+      .countdown {
+        font-weight: 800;
+        letter-spacing: 0.4px;
+        color: var(--accent);
+      }
+
+      .countdown.warn {
+        color: var(--warn);
+      }
+
+      .countdown.final {
+        color: var(--bad);
+      }
+
+      .countdown.blink {
+        animation: blink 0.9s steps(2, start) infinite;
+      }
+
+      @keyframes blink {
+        50% {
+          opacity: 0.35;
+        }
+      }
+
       .pill-small {
         display: inline-flex;
         align-items: center;
@@ -328,6 +352,18 @@
         line-height: 1.5;
       }
 
+      .phase-banner {
+        margin: 8px 16px -4px;
+        padding: 8px 12px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: linear-gradient(135deg, rgba(72, 255, 161, 0.12), rgba(70, 212, 255, 0.1));
+        color: var(--text);
+        font-weight: 800;
+        letter-spacing: 0.3px;
+        display: none;
+      }
+
       .log {
         padding: 12px;
         overflow: auto;
@@ -476,6 +512,8 @@
           </div>
         </div>
       </header>
+
+      <div class="phase-banner" id="phaseBanner"></div>
 
       <main class="main">
         <aside class="panel nav" aria-label="navigation">
@@ -843,6 +881,7 @@
       const broadcastFeedEl = document.getElementById("broadcastFeed");
       const broadcastCastersEl = document.getElementById("broadcastCasters");
       const broadcastStatusEl = document.getElementById("broadcastStatus");
+      const phaseBannerEl = document.getElementById("phaseBanner");
 
       let auditLog = [];
       let history = [];
@@ -1280,6 +1319,8 @@
       ];
       let phaseIndex = 0;
       let remaining = phases[0].seconds;
+      let spinIndex = 0;
+      let bannerTimer = null;
 
       function fmt(s) {
         const m = Math.floor(s / 60);
@@ -1288,17 +1329,38 @@
       }
 
       function syncPhase() {
+        if (!phaseEl || !countdownEl) return;
         phaseEl.textContent = phases[phaseIndex].name;
-        countdownEl.textContent = fmt(remaining);
-        countdownEl.className = phaseIndex === 0 ? "warn" : phaseIndex === 1 ? "ok" : "muted";
+
+        const frame = ["◐", "◓", "◑", "◒"][spinIndex % 4];
+        countdownEl.textContent = `${frame} ${fmt(Math.max(0, remaining))}`;
+
+        let tone = "ok";
+        if (remaining <= 120) tone = "warn";
+        if (remaining <= 30) tone = "final";
+
+        const blink = tone === "final" && spinIndex % 2 === 0 ? "blink" : "";
+        countdownEl.className = `countdown ${tone} ${blink}`.trim();
+      }
+
+      function showPhaseBanner(phaseName) {
+        if (!phaseBannerEl) return;
+        phaseBannerEl.textContent = `>>> ${phaseName} PHASE STARTED <<<`;
+        phaseBannerEl.style.display = "block";
+        clearTimeout(bannerTimer);
+        bannerTimer = setTimeout(() => {
+          phaseBannerEl.style.display = "none";
+        }, 2400);
       }
 
       syncPhase();
       setInterval(() => {
+        spinIndex += 1;
         remaining -= 1;
-        if (remaining <= 0) {
+        if (remaining < 0) {
           phaseIndex = (phaseIndex + 1) % phases.length;
           remaining = phases[phaseIndex].seconds;
+          showPhaseBanner(phases[phaseIndex].name);
         }
         syncPhase();
       }, 1000);
