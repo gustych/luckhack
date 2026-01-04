@@ -155,3 +155,11 @@ CREATE TABLE IF NOT EXISTS wallet_operations (
 
 CREATE INDEX IF NOT EXISTS idx_wallet_operations_team_id ON wallet_operations(team_id);
 CREATE INDEX IF NOT EXISTS idx_wallet_operations_created_at ON wallet_operations(created_at);
+
+-- Migrations
+ALTER TABLE teams ADD COLUMN IF NOT EXISTS login_token TEXT;
+
+-- Seed Demo User
+INSERT INTO teams (id, name, email, login_token, status)
+VALUES ('play', 'Demo Player', 'demo@luckhack.ch', 'luckhack', 'active')
+ON CONFLICT (id) DO UPDATE SET login_token = 'luckhack', status = 'active';
