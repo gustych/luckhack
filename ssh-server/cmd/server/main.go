@@ -13,6 +13,7 @@ import (
 
 	"luckhack-ssh/pkg/sessions"
 	"luckhack-ssh/pkg/teams"
+	"luckhack-ssh/pkg/wallets"
 
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
@@ -29,6 +30,7 @@ const (
 	port         = "2222"
 	teamsFile    = "teams.json"
 	sessionsFile = "sessions.json"
+	walletsFile  = "wallets.json"
 )
 
 // Colors matching the web TUI
@@ -45,6 +47,7 @@ var (
 var (
 	teamRegistry    *teams.Registry
 	sessionManager  *sessions.Manager
+	walletRegistry  *wallets.Registry
 )
 
 func main() {
@@ -65,6 +68,15 @@ func main() {
 	}
 	sessionManager = manager
 	log.Info("Session manager initialized", "file", sessionsFile)
+
+	// Initialize wallet registry
+	walletReg, err := wallets.NewRegistry(walletsFile)
+	if err != nil {
+		log.Error("Could not initialize wallet registry", "error", err)
+		os.Exit(1)
+	}
+	walletRegistry = walletReg
+	log.Info("Wallet registry initialized", "file", walletsFile, "bindings", len(walletRegistry.ListAllBindings()))
 
 	s, err := wish.NewServer(
 		wish.WithAddress(net.JoinHostPort(host, port)),
@@ -285,6 +297,14 @@ var commandRegistry = []commandDef{
 	{
 		name:        "session",
 		subcommands: []string{"info", "list", "logout", "extend"},
+	},
+	{
+		name:        "wallet",
+		subcommands: []string{"info", "bind", "verify", "history"},
+	},
+	{
+		name:        "payment",
+		subcommands: []string{"verify", "list-pending", "report"},
 	},
 	{name: "open"},
 	{name: "help"},
@@ -713,6 +733,10 @@ func (m *model) executeCommand(cmd string) {
 		m.handleTeam(parts)
 	case "session":
 		m.handleSession(parts)
+	case "wallet":
+		m.handleWallet(parts)
+	case "payment":
+		m.handlePayment(parts)
 	case "view", "open":
 		if len(parts) > 1 {
 			m.handleView(parts[1])
@@ -755,7 +779,20 @@ func (m *model) handleView(name string) {
 	m.addLog("sys", fmt.Sprintf("Switched to %s view", name), "ok")
 }
 
+func (m *model) requirePayment() bool {
+	if !walletRegistry.IsPaymentVerified(m.teamID) {
+		m.addLog("err", "Team not verified for payment. Please bind wallet and verify payment.", "bad")
+		m.addLog("sys", "Use: wallet bind <address> to bind your wallet", "muted")
+		return false
+	}
+	return true
+}
+
 func (m *model) handleForecast(parts []string) {
+	if !m.requirePayment() {
+		return
+	}
+
 	if len(parts) < 2 {
 		m.addLog("err", "Usage: forecast submit --protocol <name> --ev <int> --sd <int>", "bad")
 		return
@@ -799,6 +836,10 @@ func (m *model) handleForecast(parts []string) {
 }
 
 func (m *model) handleMarket(parts []string) {
+	if !m.requirePayment() {
+		return
+	}
+
 	if len(parts) < 2 {
 		m.addLog("err", "Usage: market bid --item <name> --bid <int>", "bad")
 		return
@@ -830,6 +871,10 @@ func (m *model) handleMarket(parts []string) {
 }
 
 func (m *model) handleAct(parts []string) {
+	if !m.requirePayment() {
+		return
+	}
+
 	protocol := getFlag(parts, "--protocol")
 	action := getFlag(parts, "--action")
 	amountStr := getFlag(parts, "--amount")
@@ -862,6 +907,10 @@ func (m *model) handleAct(parts []string) {
 }
 
 func (m *model) handleDuels(parts []string) {
+	if !m.requirePayment() {
+		return
+	}
+
 	if len(parts) < 2 {
 		m.addLog("err", "Usage: duels queue --entry <int>", "bad")
 		return
@@ -1024,6 +1073,210 @@ func (m *model) handleSession(parts []string) {
 	default:
 		m.addLog("err", fmt.Sprintf("Unknown session subcommand: %s", parts[1]), "bad")
 		m.addLog("sys", "Available: session info, session list, session logout, session extend", "muted")
+	}
+}
+
+func (m *model) handleWallet(parts []string) {
+	if len(parts) < 2 {
+		m.addLog("err", "Usage: wallet <info|bind|verify|history>", "bad")
+		return
+	}
+
+	switch parts[1] {
+	case "info":
+		binding, err := walletRegistry.GetBinding(m.teamID)
+		if err != nil {
+			m.addLog("sys", "No wallet bound to this team", "muted")
+			m.addLog("sys", "Use: wallet bind <evm_address> to bind a wallet", "muted")
+			return
+		}
+
+		m.addLog("sys", fmt.Sprintf("Wallet Address: %s", binding.WalletAddress), "ok")
+		m.addLog("sys", fmt.Sprintf("Payment Status: %s", binding.PaymentStatus), getPaymentStatusTone(binding.PaymentStatus))
+		m.addLog("sys", fmt.Sprintf("Bound At: %s", binding.BoundAt.Format("2006-01-02 15:04:05")), "muted")
+
+		if binding.PaymentVerifiedAt != nil {
+			m.addLog("sys", fmt.Sprintf("Verified At: %s", binding.PaymentVerifiedAt.Format("2006-01-02 15:04:05")), "ok")
+			m.addLog("sys", fmt.Sprintf("Verified By: %s", binding.VerifiedBy), "muted")
+			if binding.PaymentMethod != "" {
+				m.addLog("sys", fmt.Sprintf("Payment Method: %s", binding.PaymentMethod), "muted")
+			}
+		}
+
+		if binding.PaymentStatus != wallets.PaymentVerified {
+			m.addLog("warn", "Payment not verified. Contact tournament admin to verify payment.", "warn")
+		}
+
+	case "bind":
+		if len(parts) < 3 {
+			m.addLog("err", "Usage: wallet bind <evm_address>", "bad")
+			m.addLog("sys", "Example: wallet bind 0x742d35Cc6634C0532925a3b844Bc9e7595f0bEb", "muted")
+			return
+		}
+
+		walletAddress := parts[2]
+		team, err := teamRegistry.GetByID(m.teamID)
+		if err != nil {
+			m.addLog("err", fmt.Sprintf("Failed to get team info: %v", err), "bad")
+			return
+		}
+
+		binding, err := walletRegistry.BindWallet(m.teamID, team.Name, walletAddress)
+		if err != nil {
+			m.addLog("err", fmt.Sprintf("Failed to bind wallet: %v", err), "bad")
+			return
+		}
+
+		m.addLog("ok", fmt.Sprintf("Wallet bound successfully: %s", binding.WalletAddress), "ok")
+		m.addLog("sys", fmt.Sprintf("Payment Status: %s", binding.PaymentStatus), "warn")
+		m.addLog("sys", "Contact tournament admin to verify your payment.", "muted")
+
+	case "verify":
+		status, err := walletRegistry.CheckPaymentStatus(m.teamID)
+		if err != nil {
+			m.addLog("err", "No wallet bound. Use: wallet bind <address>", "bad")
+			return
+		}
+
+		m.addLog("sys", fmt.Sprintf("Payment Status: %s", status), getPaymentStatusTone(status))
+
+		switch status {
+		case wallets.PaymentVerified:
+			m.addLog("ok", "Your team is verified for gameplay!", "ok")
+		case wallets.PaymentPending:
+			m.addLog("warn", "Payment verification is pending. Please wait.", "warn")
+		case wallets.PaymentUnpaid:
+			m.addLog("warn", "Payment not verified. Contact tournament admin.", "warn")
+		}
+
+	case "history":
+		ops := walletRegistry.GetOperations(m.teamID, 10)
+		if len(ops) == 0 {
+			m.addLog("sys", "No wallet operations found", "muted")
+			return
+		}
+
+		m.addLog("sys", fmt.Sprintf("Recent wallet operations for %s:", m.teamName), "ok")
+		for i, op := range ops {
+			tone := "ok"
+			if op.Status == "failed" {
+				tone = "bad"
+			}
+			m.addLog("sys", fmt.Sprintf("%d. [%s] %s: %s",
+				i+1,
+				op.Timestamp.Format("15:04:05"),
+				op.Operation,
+				op.Message,
+			), tone)
+		}
+
+	default:
+		m.addLog("err", fmt.Sprintf("Unknown wallet subcommand: %s", parts[1]), "bad")
+		m.addLog("sys", "Available: wallet info, wallet bind <address>, wallet verify, wallet history", "muted")
+	}
+}
+
+func (m *model) handlePayment(parts []string) {
+	if len(parts) < 2 {
+		m.addLog("err", "Usage: payment <verify|list-pending|report>", "bad")
+		return
+	}
+
+	switch parts[1] {
+	case "verify":
+		// Admin command: manually verify a team's payment
+		if len(parts) < 3 {
+			m.addLog("err", "Usage: payment verify <team_id>", "bad")
+			m.addLog("sys", "Example: payment verify team_abc123", "muted")
+			return
+		}
+
+		targetTeamID := parts[2]
+
+		// Check if target team exists
+		targetTeam, err := teamRegistry.GetByID(targetTeamID)
+		if err != nil {
+			m.addLog("err", fmt.Sprintf("Team not found: %s", targetTeamID), "bad")
+			return
+		}
+
+		// Verify payment
+		if err := walletRegistry.VerifyPayment(targetTeamID, m.teamName, wallets.PaymentManual); err != nil {
+			m.addLog("err", fmt.Sprintf("Failed to verify payment: %v", err), "bad")
+			return
+		}
+
+		m.addLog("ok", fmt.Sprintf("Payment verified for team: %s (%s)", targetTeam.Name, targetTeamID), "ok")
+		m.addLog("sys", "Team can now access gameplay commands", "ok")
+
+	case "list-pending":
+		// Admin command: list all teams with pending payments
+		pending := walletRegistry.ListPendingPayments()
+
+		if len(pending) == 0 {
+			m.addLog("sys", "No pending payments", "ok")
+			return
+		}
+
+		m.addLog("sys", fmt.Sprintf("Teams with pending payments: %d", len(pending)), "warn")
+		for i, binding := range pending {
+			team, _ := teamRegistry.GetByID(binding.TeamID)
+			teamName := binding.TeamName
+			if team != nil {
+				teamName = team.Name
+			}
+
+			m.addLog("sys", fmt.Sprintf("%d. %s (%s)", i+1, teamName, binding.TeamID), "ok")
+			m.addLog("sys", fmt.Sprintf("   Wallet: %s | Status: %s", binding.WalletAddress, binding.PaymentStatus), "muted")
+		}
+
+	case "report":
+		// Admin command: generate payment summary
+		allBindings := walletRegistry.ListAllBindings()
+
+		verified := 0
+		pending := 0
+		unpaid := 0
+
+		for _, binding := range allBindings {
+			switch binding.PaymentStatus {
+			case wallets.PaymentVerified:
+				verified++
+			case wallets.PaymentPending:
+				pending++
+			case wallets.PaymentUnpaid:
+				unpaid++
+			}
+		}
+
+		total := len(allBindings)
+		m.addLog("sys", "=== PAYMENT REPORT ===", "ok")
+		m.addLog("sys", fmt.Sprintf("Total Teams: %d", total), "ok")
+		m.addLog("sys", fmt.Sprintf("Verified: %d", verified), "ok")
+		m.addLog("sys", fmt.Sprintf("Pending: %d", pending), "warn")
+		m.addLog("sys", fmt.Sprintf("Unpaid: %d", unpaid), "bad")
+
+		if total > 0 {
+			verifiedPct := float64(verified) / float64(total) * 100
+			m.addLog("sys", fmt.Sprintf("Verification Rate: %.1f%%", verifiedPct), "ok")
+		}
+
+	default:
+		m.addLog("err", fmt.Sprintf("Unknown payment subcommand: %s", parts[1]), "bad")
+		m.addLog("sys", "Available: payment verify <team_id>, payment list-pending, payment report", "muted")
+	}
+}
+
+func getPaymentStatusTone(status wallets.PaymentStatus) string {
+	switch status {
+	case wallets.PaymentVerified:
+		return "ok"
+	case wallets.PaymentPending:
+		return "warn"
+	case wallets.PaymentUnpaid:
+		return "bad"
+	default:
+		return "muted"
 	}
 }
 
@@ -1393,6 +1646,8 @@ func (m model) renderHelp(header, muted lipgloss.Style) string {
 	lines = append(lines, muted.Render("  duels queue --entry <int>"))
 	lines = append(lines, muted.Render("  team info  |  team list-keys  |  team add-key <key>"))
 	lines = append(lines, muted.Render("  session info  |  session list  |  session logout  |  session extend"))
+	lines = append(lines, muted.Render("  wallet info  |  wallet bind <address>  |  wallet verify  |  wallet history"))
+	lines = append(lines, muted.Render("  payment verify <team_id>  |  payment list-pending  |  payment report"))
 	lines = append(lines, muted.Render("  view <name>  |  status  |  clear  |  help"))
 	lines = append(lines, "")
 	lines = append(lines, "SCORING")
