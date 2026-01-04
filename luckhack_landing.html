@@ -119,6 +119,176 @@
         justify-content: flex-end;
       }
 
+      .loading-screen {
+        position: fixed;
+        inset: 0;
+        background: var(--bg);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+        gap: 18px;
+        z-index: 20;
+        transition: opacity 0.5s ease, visibility 0.5s ease;
+      }
+
+      .loading-screen.hidden {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+
+      .loading-card {
+        width: min(820px, 92%);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background: rgba(0, 0, 0, 0.3);
+        box-shadow: var(--shadow);
+        padding: 16px 18px;
+      }
+
+      .loading-ascii {
+        margin: 0 0 10px;
+        white-space: pre;
+        font-family: var(--mono);
+        font-size: 12px;
+        line-height: 1.2;
+        color: var(--text);
+        letter-spacing: 0.1px;
+        animation: pulse 1.8s ease-in-out infinite;
+      }
+
+      .progress {
+        width: 100%;
+        height: 10px;
+        border: 1px solid var(--border2);
+        border-radius: 999px;
+        overflow: hidden;
+        background: rgba(0, 0, 0, 0.22);
+      }
+
+      .progress-bar {
+        height: 100%;
+        width: 8%;
+        background: linear-gradient(90deg, var(--accent), var(--accent2));
+        animation: loadbar 2s ease forwards;
+      }
+
+      @keyframes loadbar {
+        from {
+          width: 8%;
+        }
+        to {
+          width: 100%;
+        }
+      }
+
+      @keyframes pulse {
+        0%,
+        100% {
+          opacity: 0.78;
+        }
+        50% {
+          opacity: 1;
+        }
+      }
+
+      .hero {
+        max-width: 1320px;
+        margin: 10px auto 0;
+        padding: 0 16px 6px;
+      }
+
+      .hero-grid {
+        display: grid;
+        grid-template-columns: 1.1fr 0.9fr;
+        gap: 14px;
+      }
+
+      .hero-terminal {
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background: linear-gradient(180deg, rgba(0, 0, 0, 0.32), rgba(0, 0, 0, 0.2));
+        box-shadow: var(--shadow);
+        padding: 14px;
+      }
+
+      .hero-ascii {
+        margin: 0 0 8px;
+        white-space: pre;
+        font-size: 11px;
+        line-height: 1.2;
+        color: var(--text);
+      }
+
+      .typeout {
+        border: 1px dashed rgba(72, 255, 161, 0.3);
+        border-radius: 10px;
+        padding: 10px;
+        background: rgba(0, 0, 0, 0.18);
+        min-height: 70px;
+        font-size: 12px;
+        line-height: 1.5;
+      }
+
+      .cursor {
+        display: inline-block;
+        width: 10px;
+        background: var(--accent);
+        margin-left: 2px;
+        animation: blink 0.9s steps(2, start) infinite;
+      }
+
+      .hero-copy {
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background: rgba(0, 0, 0, 0.18);
+        box-shadow: var(--shadow);
+        padding: 14px;
+        display: grid;
+        gap: 10px;
+        align-content: start;
+      }
+
+      .hero-copy h2 {
+        margin: 0;
+        font-size: 15px;
+        letter-spacing: 0.3px;
+      }
+
+      .hero-copy p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 12px;
+        line-height: 1.6;
+      }
+
+      .hero-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        border: 1px solid rgba(72, 255, 161, 0.35);
+        border-radius: 10px;
+        padding: 6px 10px;
+        background: rgba(0, 0, 0, 0.2);
+        color: var(--accent);
+        font-weight: 800;
+        font-size: 12px;
+        width: fit-content;
+      }
+
+      .hero-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      @media (max-width: 960px) {
+        .hero-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
       .chip {
         border: 1px solid var(--border2);
         border-radius: 999px;
@@ -493,6 +663,23 @@
     </style>
   </head>
   <body>
+    <div id="loadingScreen" class="loading-screen" aria-live="polite">
+      <div class="loading-card">
+        <pre class="loading-ascii">
+    ██╗     ██╗   ██╗ ██████╗██╗  ██╗██╗  ██╗ █████╗  ██████╗██╗  ██╗
+    ██║     ██║   ██║██╔════╝██║ ██╔╝██║  ██║██╔══██╗██╔════╝██║ ██╔╝
+    ██║     ██║   ██║██║     █████╔╝ ███████║███████║██║     █████╔╝
+    ██║     ██║   ██║██║     ██╔═██╗ ██╔══██║██╔══██║██║     ██╔═██╗
+    ███████╗╚██████╔╝╚██████╗██║  ██╗██║  ██║██║  ██║╚██████╗██║  ██╗
+    ╚══════╝ ╚═════╝  ╚═════╝╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝ ╚═════╝╚═╝  ╚═╝</pre>
+        <div class="progress" aria-label="loading progress">
+          <div class="progress-bar"></div>
+        </div>
+        <div class="actions" style="margin-top: 12px">
+          <button class="action primary" type="button" id="enterBtn">Tap or click to enter</button>
+        </div>
+      </div>
+    </div>
     <div class="app">
       <header class="topbar">
         <div class="topbar-inner">
@@ -515,6 +702,41 @@
           </div>
         </div>
       </header>
+
+      <section class="hero" aria-label="hero">
+        <div class="hero-grid">
+          <div class="hero-terminal">
+            <pre class="hero-ascii" aria-hidden="true">
+    ██╗     ██╗   ██╗ ██████╗██╗  ██╗██╗  ██╗ █████╗  ██████╗██╗  ██╗
+    ██║     ██║   ██║██╔════╝██║ ██╔╝██║  ██║██╔══██╗██╔════╝██║ ██╔╝
+    ██║     ██║   ██║██║     █████╔╝ ███████║███████║██║     █████╔╝
+    ██║     ██║   ██║██║     ██╔═██╗ ██╔══██║██╔══██║██║     ██╔═██╗
+    ███████╗╚██████╔╝╚██████╗██║  ██╗██║  ██║██║  ██║╚██████╗██║  ██╗
+    ╚══════╝ ╚═════╝  ╚═════╝╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝ ╚═════╝╚═╝  ╚═╝</pre>
+            <div class="typeout" role="status" aria-live="polite">
+              <span id="typeTarget"></span><span id="typeCursor" class="cursor"></span>
+            </div>
+          </div>
+          <div class="hero-copy">
+            <div class="hero-badge">ssh-only • terminal native</div>
+            <h2>LuckHack: hack the odds with calibrated forecasts + smart actions</h2>
+            <p>
+              A 24h statistics-first arena. You join over SSH, submit forecasts, run experiments, and let deterministic scoring settle reward
+              distributions. No slides, no pitches — just measurable EV.
+            </p>
+            <div class="hero-meta">
+              <div class="pill"><b>format</b>=24h online</div>
+              <div class="pill"><b>ui</b>=terminal</div>
+              <div class="pill"><b>tokens</b>=AT/MT</div>
+              <div class="pill"><b>prizes</b>=$50k target</div>
+            </div>
+            <div class="actions">
+              <a class="action primary" href="./luckhack_ui_terminal_v2.html">Preview terminal</a>
+              <a class="action" href="./LUCKHACK_INTERFACE_SSH_TERMINAL.md">SSH spec</a>
+            </div>
+          </div>
+        </div>
+      </section>
 
       <main class="main">
         <aside class="panel nav" aria-label="navigation">
@@ -1097,10 +1319,56 @@ logs export --format json</pre>
       const screenTags = Array.from(document.querySelectorAll(".tag[data-screen]"));
       const receipts = document.getElementById("receipts");
       const cmdInput = document.getElementById("cmd");
+      const loadingScreen = document.getElementById("loadingScreen");
+      const typeTarget = document.getElementById("typeTarget");
+      const typeCursor = document.getElementById("typeCursor");
 
       const screenTemplates = new Map(
         Array.from(document.querySelectorAll("template[id^='screen-']")).map((t) => [t.id.replace("screen-", ""), t])
       );
+
+      const heroLines = [
+        "luckhack.sh booting... ssh-only statistics tournament for reward distributions.",
+        "forecast → act → settle. tie-breakers = ForecastScore → Cost → MT remaining.",
+        "create more opportunities. hack the odds. welcome to the arena."
+      ];
+
+      function runTypewriter() {
+        if (!typeTarget || !typeCursor) return;
+        let line = 0;
+        let char = 0;
+        function step() {
+          if (line >= heroLines.length) {
+            typeCursor.style.background = "transparent";
+            return;
+          }
+          const current = heroLines[line];
+          const previous = heroLines.slice(0, line).join("\n");
+          const partial = current.slice(0, char);
+          typeTarget.textContent = previous ? `${previous}\n${partial}` : partial;
+          char += 1;
+          if (char > current.length) {
+            line += 1;
+            char = 0;
+            setTimeout(step, 420);
+          } else {
+            setTimeout(step, 22);
+          }
+        }
+        step();
+      }
+
+      function hideLoading() {
+        if (!loadingScreen) return;
+        loadingScreen.classList.add("hidden");
+      }
+
+      window.addEventListener("load", () => {
+        runTypewriter();
+        setTimeout(hideLoading, 1600);
+        document.getElementById("enterBtn")?.addEventListener("click", hideLoading);
+        loadingScreen?.addEventListener("click", hideLoading);
+      });
 
       function setReceipt(text, tone) {
         const safe = text.replaceAll("<", "&lt;").replaceAll(">", "&gt;");
