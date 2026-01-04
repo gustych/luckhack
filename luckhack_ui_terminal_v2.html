@@ -563,6 +563,7 @@
           <button type="button" data-view="bounties"><span>bounties</span><span class="kbd">b</span></button>
           <button type="button" data-view="duels"><span>duels</span><span class="kbd">d</span></button>
           <button type="button" data-view="leaderboard"><span>leaderboard</span><span class="kbd">l</span></button>
+          <button type="button" data-view="onboarding"><span>onboarding</span><span class="kbd">o</span></button>
           <button type="button" data-view="logs"><span>logs</span><span class="kbd">g</span></button>
           <button type="button" data-view="help"><span>help</span><span class="kbd">?</span></button>
 
@@ -814,6 +815,50 @@
             </div>
           </div>
 
+          <div class="tui-view" id="view-onboarding" style="display: none">
+            <h2>onboarding</h2>
+            <p>Pre-game checklist. Complete all items before entering the arena.</p>
+            <div class="box">
+              <table class="table" id="onboardingTable">
+                <thead>
+                  <tr>
+                    <th>status</th>
+                    <th>item</th>
+                    <th>action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr data-item="team">
+                    <td class="warn">[ ]</td>
+                    <td>Team registered</td>
+                    <td class="muted">Already done via registration</td>
+                  </tr>
+                  <tr data-item="ssh">
+                    <td class="warn">[ ]</td>
+                    <td>SSH key authenticated</td>
+                    <td class="muted">Connect with your team key</td>
+                  </tr>
+                  <tr data-item="wallet">
+                    <td class="warn">[ ]</td>
+                    <td>Wallet bound</td>
+                    <td class="muted">wallet bind &lt;address&gt;</td>
+                  </tr>
+                  <tr data-item="payment">
+                    <td class="warn">[ ]</td>
+                    <td>Payment verified</td>
+                    <td class="muted">Contact admin after payment</td>
+                  </tr>
+                  <tr data-item="rules">
+                    <td class="warn">[ ]</td>
+                    <td>Read the rules</td>
+                    <td class="muted">press ? for help</td>
+                  </tr>
+                </tbody>
+              </table>
+              <div class="hint" id="onboardingHint">⚠️ complete all items to unlock the arena.</div>
+            </div>
+          </div>
+
           <div class="tui-view" id="view-logs" style="display: none">
             <h2>logs</h2>
             <p>Append-only audit log. Export is deterministic and dispute-friendly.</p>
@@ -943,6 +988,7 @@
         "announce_phase",
         "screen arena",
         "screen leaderboard",
+        "screen onboarding",
       ];
       const prizeLadderUSD = [15000, 10000, 7000, 5000, 4000, 3000, 2000, 1500, 1500, 1000];
       const protocolState = {
@@ -955,6 +1001,13 @@
         feed: "DriftSwap Live",
         casters: "Rhea + Lin",
         status: "on air",
+      };
+      const onboardingStatus = {
+        team: true,
+        ssh: true,
+        wallet: false,
+        payment: false,
+        rules: false,
       };
 
       function now() {
@@ -1175,6 +1228,28 @@
         }
       }
 
+      function updateOnboarding(status) {
+        const table = document.getElementById("onboardingTable");
+        const hint = document.getElementById("onboardingHint");
+        if (!table) return;
+        const items = ["team", "ssh", "wallet", "payment", "rules"];
+        let allDone = true;
+        for (const key of items) {
+          const row = table.querySelector(`tr[data-item="${key}"]`);
+          if (!row) continue;
+          const done = Boolean(status[key]);
+          row.children[0].textContent = done ? "[✓]" : "[ ]";
+          row.children[0].className = done ? "ok" : "warn";
+          row.children[2].className = done ? "muted2" : "muted";
+          if (!done) allDone = false;
+        }
+        if (hint) {
+          hint.textContent = allDone ? "🎮 You're ready. Press 'a' to enter arena." : "⚠️ complete all items to unlock the arena.";
+          hint.className = allDone ? "hint ok" : "hint warn";
+        }
+        return allDone;
+      }
+
       function getYourRank() {
         if (!leaderboardRowsEl) return null;
         const rows = Array.from(leaderboardRowsEl.querySelectorAll("tr"));
@@ -1263,6 +1338,7 @@
         const trimmed = command.trim();
         if (!trimmed) return;
         record(trimmed, source);
+        const lowerCmd = trimmed.toLowerCase();
 
         // Lightweight behavior for the mock (visual only).
         const parts = trimmed.split(" ");
@@ -1329,6 +1405,27 @@
 
         if (head === "logs" && parts[1] === "export") {
           exportAuditLog();
+        }
+
+        if (head === "screen" && parts[1] === "onboarding") {
+          setView("onboarding");
+        }
+
+        if (lowerCmd === "wallet bind" || lowerCmd.startsWith("wallet bind")) {
+          onboardingStatus.wallet = true;
+          updateOnboarding(onboardingStatus);
+          logAction("wallet bind", { status: "ok" });
+        }
+
+        if (head === "help" || head === "?") {
+          onboardingStatus.rules = true;
+          updateOnboarding(onboardingStatus);
+        }
+
+        if (head === "pay" || lowerCmd.includes("payment")) {
+          onboardingStatus.payment = true;
+          updateOnboarding(onboardingStatus);
+          logAction("payment verify", { status: "ok" });
         }
 
         if (head === "ai" && parts[1] === "suggest") {
@@ -1425,6 +1522,10 @@
             renderSuggestions(cmdEl.value);
           }
         }
+        if (e.key === "o" && e.metaKey) {
+          setView("onboarding");
+          e.preventDefault();
+        }
       });
       cmdEl.addEventListener("input", (e) => {
         renderSuggestions(e.target.value || "");
@@ -1464,6 +1565,7 @@
           b: "bounties",
           d: "duels",
           l: "leaderboard",
+          o: "onboarding",
           g: "logs",
           "?": "help",
         };
@@ -1541,6 +1643,8 @@
       refreshLogTable();
       renderBroadcast();
       loadOverlay();
+      updateOnboarding(onboardingStatus);
+      setView("onboarding");
       setInterval(loadOverlay, 8000);
     </script>
   </body>
