@@ -1259,4 +1259,39 @@ market bid --item OracleQuerySlot --bid 18
 
 ---
 
+## Implementation Playbook (DB + Payments + Scoring)
+
+### Postgres migration
+- **Schema** (example)
+  - teams(id text primary key, name text, email text, status text, created_at timestamptz)
+  - wallet_bindings(team_id text primary key references teams(id), wallet text, status text, method text, reference text, bound_at timestamptz, verified_at timestamptz, verified_by text)
+  - sessions(id text primary key, team_id text references teams(id), token text, ip text, created_at timestamptz, last_activity timestamptz, expires_at timestamptz, status text)
+  - ledger(id uuid primary key, team_id text references teams(id), token text, delta int, balance_at int, balance_mt int, reason text, ref text, created_at timestamptz)
+  - bounties(id text primary key, title text, reward_mt int, metric text, status text, created_at timestamptz, closes_at timestamptz)
+  - bounty_submissions(id uuid primary key, bounty_id text references bounties(id), team_id text references teams(id), score numeric, payload jsonb, verified bool, created_at timestamptz)
+  - duel_queue(id serial primary key, team_id text references teams(id), entry_mt int, queued_at timestamptz)
+  - protocol_outcomes(id serial primary key, epoch int, name text, value numeric, pool int, share numeric, created_at timestamptz)
+- **Deps**: add `github.com/jackc/pgx/v5/stdlib` to go.mod (database/sql driver).
+- **Storage layer**: create `pkg/storage/pg.go` with repos for teams, sessions, wallets, ledger, bounties, duels. Replace JSON managers with interface-based implementations; dual-write if needed during transition.
+- **Migrations**: ship `schema.sql` and a `make migrate` (or embed migrate). Gate usage via `DB_URL`.
+
+### On-chain ETH payment monitoring
+- **Deps**: add `github.com/ethereum/go-ethereum`.
+- **Config**: extend ChainConfig with EntryFeeUSD, Receiver, Confirmations, StartBlock.
+- **Monitor loop**: dial RPC, poll logs for `to=receiver` with value tolerance; check `from` if provided; require N confirmations. On match, mark wallet binding verified, store tx hash, log to audit.
+- **Fallback**: keep `payment simulate` for non-prod/offline runs.
+
+### Protocol simulators & scoring
+- **Protocols**: create per-protocol simulators (driftswap, vaultlend, hopgate, mintpark) that process `act` commands and track state (depth/utilization/etc.). At settle, compute outcomes for scoring + audit.
+- **Scoring**: replace placeholder with proper log score for forecasts; GameScore from pool share and protocol outcomes; Cost is summed spend. Persist outcomes per epoch (protocol_outcomes).
+- **Actions**: write outcomes and scores to DB for replay/disputes.
+
+### Migration steps
+1) Wire storage chooser: if `DB_URL` is set, use Postgres repos; else JSON.
+2) Add pgx driver, implement repos, and run `schema.sql`.
+3) Implement go-ethereum payment monitor and gate behind `ETH_RPC_URL`.
+4) Replace placeholder simulators with real protocol logic; update scoring to use real outcomes.
+
+---
+
 *This document is the authoritative source for LuckHack feature planning. Update as implementation progresses.*
