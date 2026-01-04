@@ -1261,6 +1261,14 @@
         return null;
       }
 
+      function getRankAndTotal() {
+        if (!leaderboardRowsEl) return { rank: null, total: null };
+        const rows = Array.from(leaderboardRowsEl.querySelectorAll("tr"));
+        const you = rows.find((r) => r.dataset.team === "you");
+        const rank = you ? you.children[0]?.textContent?.trim() || null : null;
+        return { rank, total: rows.length || null };
+      }
+
       function applySpendMT(amount) {
         const current = n(mtEl.textContent) ?? 0;
         setNum(mtEl, Math.max(0, current - amount));
@@ -1395,11 +1403,17 @@
           }
 
           recomputeLeaderboard();
-          const rank = getYourRank();
+          const { rank, total } = getRankAndTotal();
           if (protocol) {
-            logAction("act --protocol", { protocol, points: `+${points}`, gas: "0.001", share: shareNow ?? "—", rank: rank ?? "—" });
+            logAction("act --protocol", {
+              protocol,
+              points: `+${points}`,
+              gas: "0.001",
+              share: shareNow ?? "—",
+              rank: rank ? `${rank}/${total ?? "?"}` : "—",
+            });
           } else {
-            logAction("act", { points: `+${points}`, gas: "0.001", rank: rank ?? "—" });
+            logAction("act", { points: `+${points}`, gas: "0.001", rank: rank ? `${rank}/${total ?? "?"}` : "—" });
           }
         }
 
