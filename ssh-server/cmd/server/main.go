@@ -76,7 +76,6 @@ var (
 	duelQueue      *duel.Queue
 	epochManager   *epoch.Manager
 	settler        *epoch.Settler
-	settler        *epoch.Settler
 
 	// Postgres storage (nil if DB_URL not set)
 	pgStore     storage.Store
@@ -1592,6 +1591,11 @@ func sanitizeBackupPath(file string) (string, error) {
 }
 
 func (m *model) settleEpoch(reason string) {
+	if settler == nil {
+		m.addLog("warn", "Settlement unavailable (settler not configured)", "warn")
+		return
+	}
+
 	var protos []scoring.ProtocolState
 	var outcomesInput []protocols.Outcome
 	for _, p := range m.protocols {
@@ -1612,10 +1616,35 @@ func (m *model) settleEpoch(reason string) {
 
 	outcomes := protocols.ResolveWithActions(m.epoch, outcomesInput, m.actions)
 
+	teamState := epoch.TeamState{
+		TeamID:    m.teamID,
+		Protocols: protos,
+		Cost:      m.cost,
+		MT:        m.mt,
+	}
+
+	var auditActs []storage.ProtocolAction
+	for _, act := range m.actions {
+		auditActs = append(auditActs, storage.ProtocolAction{
+			Epoch:     m.epoch,
+			TeamID:    m.teamID,
+			Protocol:  act.Protocol,
+			Kind:      act.Kind,
+			Amount:    act.Amount,
+			CreatedAt: time.Now(),
+		})
+	}
+
+	if err := settler.Settle(context.Background(), m.epoch, outcomes, []epoch.TeamState{teamState}, []epoch.ActionAudit{
+		{Epoch: m.epoch, Team: m.teamID, Acts: auditActs},
+	}); err != nil {
+		m.addLog("err", fmt.Sprintf("Settlement failed: %v", err), "bad")
+		return
+	}
+
 	card := scoring.Calculate(protos, outcomes, m.cost, m.mt)
 	m.forecastScore = card.ForecastScore
 	m.score = card.GameScore
-	// Add outcome summaries to log for transparency.
 	for name, val := range outcomes {
 		m.addLog("muted", fmt.Sprintf("Outcome %s=%.2f (share=%.1f%%)", name, val, outcomeShare(protos, name)), "muted")
 	}
@@ -1628,40 +1657,13 @@ func (m *model) settleEpoch(reason string) {
 	}
 	m.addLog("ok", msg, "ok")
 
-	// Persist protocol outcomes when a DB store is available.
-	if pgStore != nil {
-		ctx := context.Background()
-		now := time.Now()
-		outRepo := pgStore.ProtocolOutcomes()
-		for _, p := range protos {
-			if err := outRepo.Record(ctx, &storage.ProtocolOutcome{
-				Epoch:     m.epoch,
-				Name:      p.Name,
-				Value:     outcomes[p.Name],
-				Pool:      p.Pool,
-				Share:     p.Share,
-				Actions:   p.Actions,
-				CreatedAt: now,
-			}); err != nil {
-				log.Warn("Failed to persist protocol outcome", "protocol", p.Name, "error", err)
-			}
+	// Recharge AT on epoch end
+	if m.ledger != nil {
+		if entry, err := m.ledger.Credit(m.teamID, ledger.TokenAT, 10, "epoch_at_recharge", reason); err == nil {
+			m.at = entry.Balance.AT
 		}
 	}
 
-	m.phase = "FORECAST"
-	m.countdown = 738
-	m.epoch++
-	if m.epoch > 6 {
-		m.epoch = 1
-	}
-	// Reset per-epoch state
-	m.cost = 0
-	m.gas = 0
-	for i := range m.protocols {
-		m.protocols[i].share = 0
-		m.protocols[i].forecast = nil
-		m.protocols[i].acts = 0
-	}
 	m.actions = nil
 }
 
