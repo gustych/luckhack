@@ -1348,6 +1348,13 @@ func (m *model) settleEpoch(reason string) {
 	if m.epoch > 6 {
 		m.epoch = 1
 	}
+	// Reset per-epoch state
+	m.cost = 0
+	m.gas = 0
+	for i := range m.protocols {
+		m.protocols[i].share = 0
+		m.protocols[i].forecast = nil
+	}
 }
 
 func (m *model) handleTeam(parts []string) {
