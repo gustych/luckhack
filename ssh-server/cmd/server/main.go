@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	"luckhack-ssh/pkg/ledger"
 	"luckhack-ssh/pkg/sessions"
 	"luckhack-ssh/pkg/teams"
 	"luckhack-ssh/pkg/validation"
@@ -32,6 +33,7 @@ const (
 	teamsFile    = "teams.json"
 	sessionsFile = "sessions.json"
 	walletsFile  = "wallets.json"
+	ledgerFile   = "ledger.json"
 )
 
 // Colors matching the web TUI
@@ -51,6 +53,7 @@ var (
 	walletRegistry  *wallets.Registry
 	rateLimiter     *validation.CommandRateLimiter
 	securityLogger  *validation.SecurityLogger
+	tokenLedger     *ledger.Registry
 )
 
 func main() {
@@ -80,6 +83,14 @@ func main() {
 	}
 	walletRegistry = walletReg
 	log.Info("Wallet registry initialized", "file", walletsFile, "bindings", len(walletRegistry.ListAllBindings()))
+
+	// Initialize token ledger
+	tokenLedger, err = ledger.NewRegistry(ledgerFile)
+	if err != nil {
+		log.Error("Could not initialize ledger", "error", err)
+		os.Exit(1)
+	}
+	log.Info("Ledger initialized", "file", ledgerFile, "entries", tokenLedger.Count())
 
 	// Initialize validation components
 	rateLimiter = validation.NewCommandRateLimiter()
@@ -186,7 +197,19 @@ func teaHandler(s ssh.Session) (tea.Model, []tea.ProgramOption) {
 	sessionToken, _ := s.Context().Value("session_token").(string)
 	sessionID, _ := s.Context().Value("session_id").(string)
 
-	m := initialModel(pty.Window.Width, pty.Window.Height, renderer, s.User(), teamID, teamName, sessionToken, sessionID)
+	seedBalance := ledger.Balance{AT: 75, MT: 120}
+	if tokenLedger != nil && teamID != "" {
+		if bal, seeded, err := tokenLedger.EnsureTeamBalance(teamID, seedBalance, "session_seed"); err != nil {
+			log.Error("Failed to seed ledger for team", "team_id", teamID, "error", err)
+		} else {
+			seedBalance = bal
+			if seeded {
+				log.Info("Ledger seeded for team", "team_id", teamID, "at", bal.AT, "mt", bal.MT)
+			}
+		}
+	}
+
+	m := initialModel(pty.Window.Width, pty.Window.Height, renderer, s.User(), teamID, teamName, sessionToken, sessionID, tokenLedger, seedBalance)
 	return m, []tea.ProgramOption{tea.WithAltScreen()}
 }
 
@@ -236,6 +259,7 @@ type model struct {
 	gas             float64
 	score           int
 	payout          string
+	ledger          *ledger.Registry
 	logs            []logEntry
 	protocols       []protocol
 	input           textinput.Model
@@ -313,6 +337,11 @@ var commandRegistry = []commandDef{
 	{
 		name:        "payment",
 		subcommands: []string{"verify", "list-pending", "report"},
+	},
+	{
+		name:        "ledger",
+		subcommands: []string{"info", "export"},
+		flags:       []string{"--token", "--amount", "--reason"},
 	},
 	{name: "open"},
 	{name: "help"},
@@ -435,7 +464,7 @@ func tickCmd() tea.Cmd {
 	})
 }
 
-func initialModel(width, height int, renderer *lipgloss.Renderer, user, teamID, teamName, sessionToken, sessionID string) model {
+func initialModel(width, height int, renderer *lipgloss.Renderer, user, teamID, teamName, sessionToken, sessionID string, l *ledger.Registry, bal ledger.Balance) model {
 	ti := textinput.New()
 	ti.Placeholder = "Type command... (try: forecast submit --protocol DriftSwap --ev 180 --sd 95)"
 	ti.Focus()
@@ -465,13 +494,14 @@ func initialModel(width, height int, renderer *lipgloss.Renderer, user, teamID, 
 		epoch:        3,
 		phase:        "FORECAST",
 		countdown:    738, // 12:18 in seconds
-		mt:           120,
-		at:           75,
+		mt:           bal.MT,
+		at:           bal.AT,
 		gas:          0.018,
 		score:        4982,
 		payout:       "$7,000",
 		input:        ti,
 		inputMode:    true,
+		ledger:       l,
 		protocols: []protocol{
 			{"DEX", "DriftSwap", "MED", 12000, 2.8, 180, 95, 0.002, nil},
 			{"LEND", "VaultLend", "HIGH", 18000, 3.6, 240, 70, 0.003, nil},
@@ -793,6 +823,8 @@ func (m *model) executeCommand(cmd string) {
 		m.handleWallet(parts)
 	case "payment":
 		m.handlePayment(parts)
+	case "ledger":
+		m.handleLedger(parts)
 	case "view", "open":
 		if len(parts) > 1 {
 			m.handleView(parts[1])
@@ -970,13 +1002,23 @@ func (m *model) handleMarket(parts []string) {
 		return
 	}
 
-	// Check if bid is within MT balance
-	if bid > m.mt {
+	// Check balance through ledger (fallback to local balance if ledger nil)
+	if m.ledger != nil {
+		if _, err := m.ledger.Debit(m.teamID, ledger.TokenMT, bid, "market bid", item); err != nil {
+			if errors.Is(err, ledger.ErrInsufficientBalance) {
+				m.addLog("err", fmt.Sprintf("Insufficient MT. You have %d, bid is %d", m.mt, bid), "bad")
+				return
+			}
+			m.addLog("err", fmt.Sprintf("Ledger error: %v", err), "bad")
+			return
+		}
+		m.refreshBalances()
+	} else if bid > m.mt {
 		m.addLog("err", fmt.Sprintf("Insufficient MT. You have %d, bid is %d", m.mt, bid), "bad")
 		return
+	} else {
+		m.mt -= bid
 	}
-
-	m.mt -= bid
 	m.addLog("ok", fmt.Sprintf("Bid placed: %s for %d MT", item, bid), "ok")
 }
 
@@ -1040,6 +1082,18 @@ func (m *model) handleAct(parts []string) {
 	// Find protocol and update share
 	for i := range m.protocols {
 		if strings.EqualFold(m.protocols[i].name, protocol) {
+			if m.ledger != nil {
+				if _, err := m.ledger.Debit(m.teamID, ledger.TokenAT, 1, "act", protocol+"/"+action); err != nil {
+					if errors.Is(err, ledger.ErrInsufficientBalance) {
+						m.addLog("err", "Insufficient AT to act (need 1 AT)", "bad")
+						return
+					}
+					m.addLog("err", fmt.Sprintf("Ledger error: %v", err), "bad")
+					return
+				}
+				m.refreshBalances()
+			}
+
 			m.protocols[i].share += float64(amount) / float64(m.protocols[i].pool) * 100
 			m.gas += 0.001
 			points := amount / 10
@@ -1079,12 +1133,22 @@ func (m *model) handleDuels(parts []string) {
 		}
 	}
 
-	if entry > m.mt {
+	if m.ledger != nil {
+		if _, err := m.ledger.Debit(m.teamID, ledger.TokenMT, entry, "duel entry", "duels queue"); err != nil {
+			if errors.Is(err, ledger.ErrInsufficientBalance) {
+				m.addLog("err", fmt.Sprintf("Insufficient MT. You have %d, entry is %d", m.mt, entry), "bad")
+				return
+			}
+			m.addLog("err", fmt.Sprintf("Ledger error: %v", err), "bad")
+			return
+		}
+		m.refreshBalances()
+	} else if entry > m.mt {
 		m.addLog("err", fmt.Sprintf("Insufficient MT. You have %d, entry is %d", m.mt, entry), "bad")
 		return
+	} else {
+		m.mt -= entry
 	}
-
-	m.mt -= entry
 	m.addLog("ok", fmt.Sprintf("Queued for duel with %d MT entry. Matchmaking...", entry), "ok")
 }
 
@@ -1427,6 +1491,47 @@ func (m *model) handlePayment(parts []string) {
 	}
 }
 
+func (m *model) handleLedger(parts []string) {
+	if m.ledger == nil {
+		m.addLog("err", "Ledger unavailable. Contact an admin.", "bad")
+		return
+	}
+
+	if len(parts) == 1 || parts[1] == "info" {
+		bal := m.ledger.GetBalance(m.teamID)
+		m.addLog("sys", fmt.Sprintf("Balance — AT=%d MT=%d", bal.AT, bal.MT), "ok")
+
+		entries := m.ledger.EntriesForTeam(m.teamID, 5)
+		if len(entries) == 0 {
+			m.addLog("sys", "No ledger entries yet", "muted")
+			return
+		}
+
+		for _, e := range entries {
+			tone := "ok"
+			if e.Delta < 0 {
+				tone = "warn"
+			}
+			m.addLog("sys", fmt.Sprintf("%s %s %+d -> AT=%d MT=%d (%s)",
+				e.CreatedAt.Format("15:04:05"),
+				e.Token,
+				e.Delta,
+				e.Balance.AT,
+				e.Balance.MT,
+				e.Reason,
+			), tone)
+		}
+		return
+	}
+
+	switch parts[1] {
+	case "export":
+		m.addLog("ok", fmt.Sprintf("Ledger stored at %s (server-side export)", ledgerFile), "ok")
+	default:
+		m.addLog("err", "Unknown ledger subcommand. Use: ledger [info|export]", "bad")
+	}
+}
+
 func getPaymentStatusTone(status wallets.PaymentStatus) string {
 	switch status {
 	case wallets.PaymentVerified:
@@ -1447,6 +1552,15 @@ func getFlag(parts []string, flag string) string {
 		}
 	}
 	return ""
+}
+
+func (m *model) refreshBalances() {
+	if m.ledger == nil {
+		return
+	}
+	bal := m.ledger.GetBalance(m.teamID)
+	m.at = bal.AT
+	m.mt = bal.MT
 }
 
 func (m model) View() string {
@@ -1808,6 +1922,7 @@ func (m model) renderHelp(header, muted lipgloss.Style) string {
 	lines = append(lines, muted.Render("  session info  |  session list  |  session logout  |  session extend"))
 	lines = append(lines, muted.Render("  wallet info  |  wallet bind <address>  |  wallet verify  |  wallet history"))
 	lines = append(lines, muted.Render("  payment verify <team_id>  |  payment list-pending  |  payment report"))
+	lines = append(lines, muted.Render("  ledger [info|export]"))
 	lines = append(lines, muted.Render("  view <name>  |  status  |  clear  |  help"))
 	lines = append(lines, "")
 	lines = append(lines, "SCORING")
