@@ -24,6 +24,7 @@ LuckHack v4 completed its security foundation but analysis reveals critical gaps
 - ✅ Enhanced glossary with 30 dual-layer terms (Plain/Technical/Analogy)
 - ✅ Created `pkg/ui/` package with feedback, indicators, and display modes
 - ✅ Added Phase 3.5: Dual-Audience Communication (complete)
+- ✅ Web TUI demo now mirrors SSH TUI: onboarding view + hotkey (`o`), glossary command stub, and LuckHack Live broadcast/casters card above output (no spectator count in demo)
 
 ---
 
@@ -246,7 +247,7 @@ if err := m.saveUnlocked(); err != nil {
 ## Phase 1: Game Engine Completion (BLOCKING)
 
 ### 1.1 Epoch Settlement Logic (CRITICAL)
-**Status:** PROGRESSING — Global epoch/phase manager live; settlement now uses the new `epoch.Settler` to score, persist outcomes/actions (when DB enabled), award MT via ledger, and append leaderboard rows (schema + repo added). UI still lacks persistent leaderboard view.
+**Status:** PROGRESSING — Global epoch/phase manager live; settlement uses the new `epoch.Settler` to score, persist outcomes/actions (when DB enabled), award MT via ledger, and append leaderboard rows (schema + repo added). SSH leaderboard view now reads from the DB when available; web demo parity pending.
 
 **Problem:** No epoch/phase management exists. The scoring engine is complete but has nothing to trigger it.
 

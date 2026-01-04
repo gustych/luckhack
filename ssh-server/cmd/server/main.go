@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"syscall"
@@ -20,6 +21,7 @@ import (
 	"luckhack-ssh/pkg/duel"
 	"luckhack-ssh/pkg/epoch"
 	"luckhack-ssh/pkg/fuzzy"
+	"luckhack-ssh/pkg/glossary"
 	"luckhack-ssh/pkg/ledger"
 	"luckhack-ssh/pkg/payments"
 	"luckhack-ssh/pkg/protocols"
@@ -27,6 +29,7 @@ import (
 	"luckhack-ssh/pkg/sessions"
 	"luckhack-ssh/pkg/storage"
 	"luckhack-ssh/pkg/teams"
+	"luckhack-ssh/pkg/ui"
 	"luckhack-ssh/pkg/validation"
 	"luckhack-ssh/pkg/wallets"
 
@@ -415,6 +418,7 @@ const (
 	viewDuels
 	viewLeaderboard
 	viewLogs
+	viewOnboarding
 	viewHelp
 )
 
@@ -537,6 +541,9 @@ var commandRegistry = []commandDef{
 	{
 		name:        "team",
 		subcommands: []string{"info", "add-key", "list-keys"},
+	},
+	{
+		name: "glossary",
 	},
 	{
 		name:        "session",
@@ -929,6 +936,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.currentView = viewLeaderboard
 		case "g":
 			m.currentView = viewLogs
+		case "o":
+			m.currentView = viewOnboarding
 		case "?", "h":
 			m.currentView = viewHelp
 		case ":", "i", "enter":
@@ -1026,6 +1035,8 @@ func (m *model) executeCommand(cmd string) {
 		m.settleEpoch("manual")
 	case "team":
 		m.handleTeam(parts)
+	case "glossary":
+		m.handleGlossary(parts)
 	case "session":
 		m.handleSession(parts)
 	case "wallet":
@@ -1740,6 +1751,50 @@ func (m *model) handleTeam(parts []string) {
 	}
 }
 
+func (m *model) handleGlossary(parts []string) {
+	// List all terms
+	if len(parts) == 1 {
+		names := make([]string, 0, len(glossary.Glossary))
+		for name := range glossary.Glossary {
+			names = append(names, name)
+		}
+		sort.Strings(names)
+		for _, name := range names {
+			t := glossary.Glossary[name]
+			m.addLog("info", fmt.Sprintf("%s: %s", t.Name, t.Plain), "ok")
+		}
+		return
+	}
+
+	if len(parts) >= 3 && parts[1] == "search" {
+		query := strings.ToLower(strings.Join(parts[2:], " "))
+		for _, t := range glossary.Glossary {
+			if strings.Contains(strings.ToLower(t.Name), query) || strings.Contains(strings.ToLower(t.Plain), query) || strings.Contains(strings.ToLower(t.Analogy), query) {
+				m.addLog("info", fmt.Sprintf("%s: %s", t.Name, t.Plain), "ok")
+			}
+		}
+		return
+	}
+
+	termName := strings.ToLower(parts[1])
+	if t, ok := glossary.Glossary[termName]; ok {
+		m.addLog("info", fmt.Sprintf("=== %s ===", t.Name), "ok")
+		m.addLog("info", t.Plain, "ok")
+		if t.Analogy != "" {
+			m.addLog("info", "Analogy: "+t.Analogy, "muted")
+		}
+		if t.Technical != "" {
+			m.addLog("info", "Technical: "+t.Technical, "muted")
+		}
+		for _, ex := range t.Examples {
+			m.addLog("info", "• "+ex, "muted")
+		}
+		return
+	}
+
+	m.addLog("err", fmt.Sprintf("Term not found: %s", parts[1]), "bad")
+}
+
 func (m *model) handleSession(parts []string) {
 	if len(parts) < 2 {
 		m.addLog("err", "Usage: session <info|list|logout|extend>", "bad")
@@ -2266,6 +2321,8 @@ func (m model) View() string {
 		content = m.renderLeaderboard(headerStyle, mutedStyle, okStyle, warnStyle)
 	case viewLogs:
 		content = m.renderLogsView(headerStyle, mutedStyle, okStyle, warnStyle, badStyle)
+	case viewOnboarding:
+		content = m.renderOnboarding(headerStyle, mutedStyle, okStyle, warnStyle)
 	case viewHelp:
 		content = m.renderHelp(headerStyle, mutedStyle)
 	}
@@ -2455,19 +2512,46 @@ func (m model) renderLeaderboard(header, muted, ok, warn lipgloss.Style) string 
 	lines = append(lines, header.Render("LEADERBOARD"))
 	lines = append(lines, muted.Render("Tie-breakers: ForecastScore → Cost → MT"))
 	lines = append(lines, "")
-	lines = append(lines, fmt.Sprintf("%3s  %-16s %8s %8s %6s %10s", "#", "TEAM", "COMBINED", "FORECAST", "MT", "PAYOUT"))
-	lines = append(lines, muted.Render(strings.Repeat("─", 60)))
-	combined := scoring.Combined(scoring.Card{
-		ForecastScore: m.forecastScore,
-		GameScore:     m.score,
-		Cost:          m.cost,
-		MT:            m.mt,
-	})
-	lines = append(lines, fmt.Sprintf("%3d  %-16s %8d %8s %6d %10s", 1, "BayesBandits", 5320, "+340", 88, warn.Render("$15,000")))
-	lines = append(lines, fmt.Sprintf("%3d  %-16s %8d %8s %6d %10s", 2, "QuantGarden", 5118, "+268", 142, "$10,000"))
-	lines = append(lines, ok.Render(fmt.Sprintf("%3d  %-16s %8d %8s %6d %10s", 3, "you", combined, fmt.Sprintf("+%d", m.forecastScore), m.mt, "$7,000")))
-	lines = append(lines, fmt.Sprintf("%3d  %-16s %8d %8s %6d %10s", 4, "ProbPirates", 4750, "+195", 95, "$5,000"))
-	lines = append(lines, fmt.Sprintf("%3d  %-16s %8d %8s %6d %10s", 5, "DataDragons", 4620, "+180", 110, "$4,000"))
+	lines = append(lines, fmt.Sprintf("%3s  %-18s %10s %10s %8s %6s", "#", "TEAM", "COMBINED", "FORECAST", "COST", "RANK"))
+	lines = append(lines, muted.Render(strings.Repeat("─", 70)))
+
+	var rows []*storage.LeaderboardRow
+	if pgStore != nil {
+		if board := pgStore.Leaderboard(); board != nil {
+			if top, err := board.Top(context.Background(), 10); err == nil && len(top) > 0 {
+				rows = top
+			}
+		}
+	}
+
+	if len(rows) == 0 {
+		combined := scoring.Combined(scoring.Card{
+			ForecastScore: m.forecastScore,
+			GameScore:     m.score,
+			Cost:          m.cost,
+			MT:            m.mt,
+		})
+		lines = append(lines, fmt.Sprintf("%3d  %-18s %10d %10s %8.3f %6s", 1, "BayesBandits", 5320, "+340", 0.021, warn.Render("#1")))
+		lines = append(lines, fmt.Sprintf("%3d  %-18s %10d %10s %8.3f %6s", 2, "QuantGarden", 5118, "+268", 0.019, "#2"))
+		lines = append(lines, ok.Render(fmt.Sprintf("%3d  %-18s %10d %10s %8.3f %6s", 3, "you", combined, fmt.Sprintf("+%d", m.forecastScore), m.cost, "#3")))
+		lines = append(lines, fmt.Sprintf("%3d  %-18s %10d %10s %8.3f %6s", 4, "ProbPirates", 4750, "+195", 0.020, "#4"))
+		lines = append(lines, fmt.Sprintf("%3d  %-18s %10d %10s %8.3f %6s", 5, "DataDragons", 4620, "+180", 0.017, "#5"))
+		return strings.Join(lines, "\n")
+	}
+
+	for _, row := range rows {
+		name := row.TeamName
+		if name == "" {
+			name = row.TeamID
+		}
+		line := fmt.Sprintf("%3d  %-18s %10d %10d %8.3f %6s",
+			row.Rank, name, row.CombinedScore, row.ForecastScore, row.Cost, fmt.Sprintf("#%d", row.Rank))
+		if row.TeamID == m.teamID {
+			lines = append(lines, ok.Render(line))
+		} else {
+			lines = append(lines, line)
+		}
+	}
 
 	return strings.Join(lines, "\n")
 }
@@ -2501,6 +2585,39 @@ func (m model) renderLogsView(header, muted, ok, warn, bad lipgloss.Style) strin
 	return strings.Join(lines, "\n")
 }
 
+func (m model) renderOnboarding(header, muted, ok, warn lipgloss.Style) string {
+	walletBound := false
+	paymentVerified := false
+	if walletRegistry != nil && m.teamID != "" {
+		if _, err := walletRegistry.GetBinding(m.teamID); err == nil {
+			walletBound = true
+		}
+		paymentVerified = walletRegistry.IsPaymentVerified(m.teamID)
+	}
+
+	steps := ui.DefaultOnboardingSteps(m.teamID, walletBound, paymentVerified, false)
+	completed := 0
+	for _, s := range steps {
+		if s.Done {
+			completed++
+		}
+	}
+
+	var lines []string
+	lines = append(lines, header.Render("ONBOARDING"))
+	lines = append(lines, muted.Render(ui.OnboardingProgress(completed, len(steps))))
+	lines = append(lines, "")
+
+	for _, step := range steps {
+		lines = append(lines, ui.FormatOnboardingStep(step))
+	}
+
+	lines = append(lines, "")
+	lines = append(lines, muted.Render("Commands: wallet bind <addr> | payment quote | help | glossary <term>"))
+
+	return strings.Join(lines, "\n")
+}
+
 func (m model) renderHelp(header, muted lipgloss.Style) string {
 	var lines []string
 	lines = append(lines, header.Render("HELP"))
@@ -2509,6 +2626,7 @@ func (m model) renderHelp(header, muted lipgloss.Style) string {
 	lines = append(lines, "NAVIGATION (press Esc first to enter nav mode)")
 	lines = append(lines, muted.Render("  [a] arena   [f] forecast   [m] market   [b] bounties"))
 	lines = append(lines, muted.Render("  [d] duels   [l] leaderboard   [g] logs   [o] onboarding   [?] help"))
+	lines = append(lines, muted.Render("  glossary <term> for definitions"))
 	lines = append(lines, muted.Render("  [:] command input   [q] quit"))
 	lines = append(lines, "")
 	lines = append(lines, "AUTOCOMPLETE (in command input mode)")

@@ -285,6 +285,34 @@
         font-size: 12px;
       }
 
+      .broadcast {
+        border-bottom: 1px solid rgba(72, 255, 161, 0.12);
+        padding: 10px 12px 12px;
+        background: rgba(0, 0, 0, 0.12);
+      }
+
+      .broadcast .head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 6px;
+      }
+
+      .broadcast .k {
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      .pill-small {
+        border: 1px solid rgba(72, 255, 161, 0.18);
+        border-radius: 999px;
+        padding: 4px 8px;
+        font-size: 11px;
+        background: rgba(0, 0, 0, 0.18);
+        color: var(--muted);
+      }
+
       .log {
         padding: 12px;
         overflow: auto;
@@ -444,6 +472,7 @@
           <button type="button" data-view="duels"><span>duels</span><span class="kbd">d</span></button>
           <button type="button" data-view="leaderboard"><span>leaderboard</span><span class="kbd">l</span></button>
           <button type="button" data-view="logs"><span>logs</span><span class="kbd">g</span></button>
+          <button type="button" data-view="onboarding"><span>onboarding</span><span class="kbd">o</span></button>
           <button type="button" data-view="help"><span>help</span><span class="kbd">?</span></button>
 
           <div class="hint">
@@ -722,7 +751,7 @@
               <div class="hint">
                 Views: <span class="kbd">a</span> arena • <span class="kbd">f</span> forecast • <span class="kbd">m</span> market •
                 <span class="kbd">b</span> bounties • <span class="kbd">d</span> duels • <span class="kbd">l</span> leaderboard •
-                <span class="kbd">g</span> logs • <span class="kbd">?</span> help
+                <span class="kbd">g</span> logs • <span class="kbd">o</span> onboarding • <span class="kbd">?</span> help
               </div>
               <div class="hint" style="margin-top: 10px">
                 Prompt-second: press <span class="kbd">:</span> to focus command bar. Toggle prompt-only with <span class="kbd">Ctrl+P</span>.
@@ -734,10 +763,20 @@
 	                Tie-breakers: ForecastScore → Cost → MT remaining (MT does not add to score).
 	              </div>
 	              <div class="hint" style="margin-top: 10px">
-	                Pools: each protocol has a fixed points pool per epoch; your “share” is a visible, competitive quantity.
-	              </div>
-	            </div>
-	          </div>
+              Pools: each protocol has a fixed points pool per epoch; your “share” is a visible, competitive quantity.
+              </div>
+            </div>
+          </div>
+
+          <div class="tui-view" id="view-onboarding" style="display: none">
+            <h2>onboarding</h2>
+            <p>Quick checklist to get ready for the arena.</p>
+            <div class="box" id="onboardingList"></div>
+            <div class="hint" style="margin-top: 10px">
+              Commands that move this forward: <span class="kbd">wallet bind &lt;addr&gt;</span>, <span class="kbd">payment verify</span>,
+              <span class="kbd">team add-key &lt;ssh-pubkey&gt;</span>, <span class="kbd">glossary mt</span>
+            </div>
+          </div>
         </section>
 
         <aside class="panel side" aria-label="receipts and output">
@@ -761,6 +800,16 @@
           <div class="side-head">
             <b>OUTPUT</b>
             <small><span class="kbd">Ctrl+P</span> prompt-only</small>
+          </div>
+          <div class="broadcast" id="broadcastCard">
+            <div class="head">
+              <div><b>LuckHack Live</b> <span class="muted">broadcast</span></div>
+              <span class="pill-small ok" id="broadcastStatus">on air</span>
+            </div>
+            <div class="k">
+              feed=<span id="broadcastFeed">DriftSwap Live</span> • casters=<span id="broadcastCasters">Rhea + Lin</span> • delay=12s
+            </div>
+            <div class="k muted">MCP handles Discord bridge + replay markers; viewer counts hidden in demo</div>
           </div>
           <div class="log" id="output"></div>
         </aside>
@@ -790,11 +839,22 @@
       const duelRowsEl = document.getElementById("duelRows");
       const logRowsEl = document.getElementById("logRows");
       const leaderboardRowsEl = document.getElementById("leaderboardRows");
+      const broadcastFeedEl = document.getElementById("broadcastFeed");
+      const broadcastCastersEl = document.getElementById("broadcastCasters");
+      const broadcastStatusEl = document.getElementById("broadcastStatus");
 
       let auditLog = [];
       let history = [];
       let historyIndex = -1;
       let pendingPlan = null;
+      const onboardingState = {
+        team: true,
+        sshKey: true,
+        wallet: false,
+        payment: false,
+        rules: false,
+        glossary: false,
+      };
 
       const prizeLadderUSD = [15000, 10000, 7000, 5000, 4000, 3000, 2000, 1500, 1500, 1000];
       const protocolState = {
@@ -836,6 +896,7 @@
       function setView(key) {
         navButtons.forEach((b) => b.setAttribute("aria-current", b.dataset.view === key ? "page" : "false"));
         views.forEach((v, k) => (v.style.display = k === key ? "block" : "none"));
+        if (key === "onboarding") renderOnboarding();
       }
 
       navButtons.forEach((btn) => btn.addEventListener("click", () => setView(btn.dataset.view)));
@@ -976,6 +1037,28 @@
         row.children[3].className = status.includes("queued") ? "ok" : "muted2";
       }
 
+      function renderOnboarding() {
+        const list = document.getElementById("onboardingList");
+        if (!list) return;
+        const steps = [
+          { key: "team", label: "Team identity ready", desc: "Team registered; one identity per team", done: onboardingState.team },
+          { key: "sshKey", label: "SSH key added", desc: "team add-key <ssh-pubkey>", done: onboardingState.sshKey },
+          { key: "wallet", label: "Wallet bound", desc: "wallet bind <address>", done: onboardingState.wallet },
+          { key: "payment", label: "Entry confirmed", desc: "payment verify", done: onboardingState.payment },
+          { key: "rules", label: "Rules reviewed", desc: "help or faq read", done: onboardingState.rules },
+          { key: "glossary", label: "Glossary checked", desc: "glossary mt / forecastscore", done: onboardingState.glossary },
+        ];
+        list.innerHTML = "";
+        for (const step of steps) {
+          const row = document.createElement("div");
+          row.className = "proto";
+          const badge = step.done ? "✓" : "○";
+          const tone = step.done ? "ok" : "muted";
+          row.innerHTML = `<div><b>${badge} ${step.label}</b></div><div class="k ${tone}">${step.desc}</div>`;
+          list.appendChild(row);
+        }
+      }
+
       function proposePlanFromIntent(intent) {
         const lower = intent.toLowerCase();
         const cmds = [];
@@ -1080,6 +1163,34 @@
         if (head === "mode" && parts[1]) {
           setMode(parts[1]);
         }
+
+        if (head === "broadcast" && parts[1] === "status") {
+          out("broadcast", `feed=${broadcastFeedEl.textContent} casters=${broadcastCastersEl.textContent} status=${broadcastStatusEl.textContent}`, "muted");
+        }
+
+        if (head === "glossary") {
+          onboardingState.glossary = true;
+          const term = parts[1] || "";
+          out("glossary", term ? `${term}=plain language definition placeholder` : "glossary terms available", "ok");
+          renderOnboarding();
+        }
+
+        if (head === "wallet" && parts[1] === "bind") {
+          onboardingState.wallet = true;
+          out("wallet", "binding recorded (mock)", "ok");
+          renderOnboarding();
+        }
+
+        if (head === "payment") {
+          onboardingState.payment = true;
+          out("payment", "entry fee verified (mock)", "ok");
+          renderOnboarding();
+        }
+
+        if (head === "help") {
+          onboardingState.rules = true;
+          renderOnboarding();
+        }
       }
 
       function getFlag(cmd, flag) {
@@ -1174,6 +1285,13 @@
           e.preventDefault();
           setView(target);
           out("sys", `view=${target}`, "muted");
+          return;
+        }
+
+        if (key === "o") {
+          e.preventDefault();
+          setView("onboarding");
+          out("sys", "view=onboarding", "muted");
         }
       });
 
@@ -1215,6 +1333,10 @@
       out("sys", "tie_breakers=ForecastScore → Cost → MT_remaining (MT is not score)", "muted");
       out("sys", "pools=fixed_per_epoch; payout=if_ended_now_from_prize_ladder", "muted");
       out("sys", "press ':' for command bar; '?' for help", "muted");
+      renderOnboarding();
+      if (broadcastFeedEl && broadcastCastersEl && broadcastStatusEl) {
+        out("broadcast", "LuckHack Live feed=DriftSwap Live casters=Rhea + Lin (delay 12s)", "ok");
+      }
       renderProtocolMetrics();
       recomputeLeaderboard();
       refreshLogTable();
