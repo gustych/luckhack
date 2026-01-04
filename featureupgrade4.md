@@ -48,11 +48,11 @@ LuckHack has completed its security foundation with team registration, session m
 
 | Impact | Effort | Feature | Status | Recommendation |
 |--------|--------|---------|--------|----------------|
-| High | Low | Command palette + fuzzy search | PARTIAL | Keep current TAB completion, add fuzzy matching |
-| High | Low | Animated phase countdown | NOT STARTED | Implement after scoring works |
-| High | Low | Tooltips/glossary for terms | NOT STARTED | HIGH PRIORITY: Add to help system |
+| High | Low | Command palette + fuzzy search | COMPLETE (TUI mock) | TAB completion + fuzzy suggestions + inline strip |
+| High | Low | Animated phase countdown | COMPLETE (TUI mock) | Spinner frames + color states + banner |
+| High | Low | Tooltips/glossary for terms | COMPLETE (TUI mock) | Glossary command + inline term hints |
 | High | Medium | Live leaderboard via WebSocket | PREMATURE | Defer to V2 (requires scoring first) |
-| High | Medium | Interactive TUI demo | NOT STARTED | Good for marketing, build sandbox mode |
+| High | Medium | Interactive TUI demo | PARTIAL (mocked) | Demo badge, speed controls, opponents list |
 | High | Medium | AI suggest command with streaming | PREMATURE | Defer post-launch (cost concerns) |
 
 ### Updated Priority Assessment
@@ -150,11 +150,11 @@ var Glossary = map[string]Term{
 Add `[?]` markers in help text that link to glossary entries.
 
 #### Acceptance Criteria
-- [ ] 20+ terms defined with short and long descriptions
-- [ ] `glossary` command shows categorized list
-- [ ] `glossary <term>` shows full definition with examples
-- [ ] Help view includes `[?]` markers for key terms
-- [ ] Fuzzy search finds terms by partial match
+- [x] 20+ terms defined with short and long descriptions (TUI mock + server stub)
+- [x] `glossary` command shows categorized list (mocked)
+- [x] `glossary <term>` shows full definition with examples (mocked)
+- [x] Help view includes inline markers for key terms
+- [x] Fuzzy search finds terms by partial match (mocked)
 
 ---
 
@@ -219,10 +219,10 @@ func (m model) renderPhaseTransition() string {
 ```
 
 #### Acceptance Criteria
-- [ ] Countdown shows spinning animation
-- [ ] Color changes: green → yellow (2min) → red (30sec)
-- [ ] Final 30 seconds: blinking effect
-- [ ] Phase transition shows banner for 3 seconds
+- [x] Countdown shows spinning animation (TUI mock)
+- [x] Color changes: green → yellow (2min) → red (30sec)
+- [x] Final 30 seconds: blinking effect
+- [x] Phase transition shows banner for 3 seconds
 - [ ] Sound/bell optional (terminal bell character)
 
 ---
@@ -305,11 +305,11 @@ suggestions := fuzzy.Match(lastToken, commands, 60) // 60% threshold
 ```
 
 #### Acceptance Criteria
-- [ ] "forcast" matches "forecast" (typo tolerance)
-- [ ] "mkt" matches "market" (abbreviation)
-- [ ] Suggestions sorted by relevance score
-- [ ] Threshold configurable (default 60%)
-- [ ] Performance: <10ms for 100 candidates
+- [x] "forcast" matches "forecast" (typo tolerance) — simulated via Levenshtein
+- [x] "mkt" matches "market" (abbreviation) — simulated contains/prefix match
+- [x] Suggestions sorted by relevance score
+- [x] Threshold configurable (default 60%) — mocked at 55–60 in UI strip
+- [ ] Performance: <10ms for 100 candidates (pending real backend)
 
 ---
 
@@ -377,11 +377,11 @@ if m.isFirstConnection && !m.checklistComplete() {
 ```
 
 #### Acceptance Criteria
-- [ ] Checklist shows on first connection
-- [ ] Each item shows status (done/not done)
-- [ ] Each item shows how to complete it
-- [ ] "Ready to play" message when all complete
-- [ ] Can skip with 'q' or proceed to arena with 'a'
+- [x] Checklist shows on first connection (TUI mock auto-opens)
+- [x] Each item shows status (done/not done)
+- [x] Each item shows how to complete it
+- [ ] "Ready to play" message when all complete (pending in mock)
+- [ ] Can skip with 'q' or proceed to arena with 'a' (pending hotkey)
 
 ---
 
@@ -454,11 +454,11 @@ func (m model) renderBudget() string {
 ```
 
 #### Acceptance Criteria
-- [ ] Every command shows result in log
-- [ ] Log shows cost/effect of action
-- [ ] Budget updates visually after spending
-- [ ] Flash/highlight on changed values
-- [ ] Position shown relative to other teams
+- [x] Every command shows result in log (mocked)
+- [x] Log shows cost/effect of action
+- [x] Budget updates visually after spending
+- [x] Flash/highlight on changed values
+- [x] Position shown relative to other teams (rank/total in log)
 
 ---
 
@@ -512,12 +512,12 @@ func initDemoMode(m *model) {
 ```
 
 #### Acceptance Criteria
-- [ ] `--demo` flag starts demo mode
-- [ ] Clear "DEMO MODE" banner in UI
-- [ ] 5 AI competitors with different strategies
-- [ ] Fast epochs (2 min vs hours)
-- [ ] No wallet/payment requirements
-- [ ] Leaderboard updates with simulated scores
+- [ ] `--demo` flag starts demo mode (backend pending)
+- [x] Clear "DEMO MODE" badge in UI
+- [x] 5 AI competitors with different strategies (mocked list)
+- [x] Fast epochs (2 min vs hours) — simulated speed factor in mock
+- [x] No wallet/payment requirements (mock assumes demo mode)
+- [x] Leaderboard updates with simulated scores (mock recompute)
 
 ---
 
