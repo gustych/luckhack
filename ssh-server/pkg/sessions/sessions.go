@@ -1,6 +1,7 @@
 package sessions
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -9,6 +10,8 @@ import (
 	"os"
 	"sync"
 	"time"
+
+	"luckhack-ssh/pkg/storage"
 
 	"github.com/charmbracelet/log"
 )
@@ -60,6 +63,7 @@ type Manager struct {
 	teamSessions map[string][]string // team ID -> session IDs
 	filepath     string
 	stopCleanup  chan struct{}
+	store        storage.SessionRepository
 }
 
 // NewManager creates a new session manager
@@ -70,6 +74,11 @@ func NewManager(filepath string) (*Manager, error) {
 		teamSessions: make(map[string][]string),
 		filepath:     filepath,
 		stopCleanup:  make(chan struct{}),
+		store:        nil,
+	}
+
+	if filepath == "" {
+		return m, nil
 	}
 
 	// Try to load existing sessions
@@ -87,6 +96,33 @@ func NewManager(filepath string) (*Manager, error) {
 func (m *Manager) CreateSession(teamID, teamName, ipAddress string) (*Session, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+
+	if m.store != nil {
+		sessionID, err := generateID()
+		if err != nil {
+			return nil, fmt.Errorf("failed to generate session ID: %w", err)
+		}
+		token, err := generateToken()
+		if err != nil {
+			return nil, fmt.Errorf("failed to generate token: %w", err)
+		}
+		now := time.Now()
+		session := &Session{
+			ID:           sessionID,
+			TeamID:       teamID,
+			TeamName:     teamName,
+			Token:        token,
+			IPAddress:    ipAddress,
+			CreatedAt:    now,
+			LastActivity: now,
+			ExpiresAt:    now.Add(SessionTimeout),
+			Status:       "active",
+		}
+		if err := m.store.Create(context.Background(), toStorageSession(session)); err != nil {
+			return nil, err
+		}
+		return session, nil
+	}
 
 	// Generate session ID and token
 	sessionID, err := generateID()
@@ -167,6 +203,14 @@ func (m *Manager) GetByToken(token string) (*Session, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
+	if m.store != nil {
+		s, err := m.store.GetByToken(context.Background(), token)
+		if err != nil {
+			return nil, err
+		}
+		return fromStorageSession(s), nil
+	}
+
 	sessionID, exists := m.tokenIndex[token]
 	if !exists {
 		return nil, ErrInvalidToken
@@ -184,6 +228,14 @@ func (m *Manager) GetByToken(token string) (*Session, error) {
 func (m *Manager) GetByID(id string) (*Session, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
+
+	if m.store != nil {
+		s, err := m.store.GetByID(context.Background(), id)
+		if err != nil {
+			return nil, err
+		}
+		return fromStorageSession(s), nil
+	}
 
 	session, exists := m.sessions[id]
 	if !exists {
@@ -338,6 +390,10 @@ func (m *Manager) Load() error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
+	if m.filepath == "" || m.store != nil {
+		return nil
+	}
+
 	data, err := os.ReadFile(m.filepath)
 	if err != nil {
 		return err
@@ -368,6 +424,9 @@ func (m *Manager) Load() error {
 func (m *Manager) Save() error {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
+	if m.filepath == "" || m.store != nil {
+		return nil
+	}
 	return m.saveUnlocked()
 }
 
