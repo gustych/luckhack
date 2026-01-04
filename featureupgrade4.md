@@ -38,7 +38,8 @@ LuckHack has completed its security foundation with team registration, session m
 | Epoch Settlement | BLOCKING | Auto/manual settle uses deterministic protocol simulators; still placeholder |
 | Token Economy | HIGH | AT/MT ledger stub (JSON), auctions stub, bounties manager stub, duel queue stub; scoring still missing |
 | Database | MEDIUM | JSON files only, no PostgreSQL |
-| Payment Integration | MEDIUM | Manual + stub ETH quotes (no chain monitor) |
+| Payment Integration | MEDIUM | Manual + stub ETH quotes, chain monitor stub (no RPC) |
+| Database | MEDIUM | JSON files only, Postgres config stub (no migration) |
 
 ---
 
