@@ -1,0 +1,23 @@
+{
+  "phase": "FORECAST",
+  "epoch": 3,
+  "countdown_s": 742,
+  "casters": "Rhea + Lin",
+  "leaderboard_top5": [
+    { "team": "BayesBandits", "combined": 5320, "forecast": 340, "cost": 0.021, "mt": 88 },
+    { "team": "QuantGarden", "combined": 5118, "forecast": 268, "cost": 0.019, "mt": 142 },
+    { "team": "you", "combined": 4982, "forecast": 222, "cost": 0.018, "mt": 120 },
+    { "team": "DataDrifters", "combined": 4520, "forecast": 210, "cost": 0.017, "mt": 90 },
+    { "team": "EntropyEdge", "combined": 4300, "forecast": 188, "cost": 0.016, "mt": 104 }
+  ],
+  "recent_actions": [
+    { "ts": "2026-01-04T12:11:08Z", "action": "forecast submit", "team": "you", "protocol": "DriftSwap", "ev": 180, "sd": 95 },
+    { "ts": "2026-01-04T12:11:21Z", "action": "market bid", "team": "QuantGarden", "item": "OracleQuerySlot", "bid": 18 },
+    { "ts": "2026-01-04T12:11:44Z", "action": "duels queue", "team": "BayesBandits", "entry": 10 }
+  ],
+  "feeds": [
+    { "id": "DriftSwap Live", "casters": "Rhea + Lin", "focus": "BayesBandits vs DataDrifters", "status": "on air" },
+    { "id": "VaultLend Live", "casters": "Kai", "focus": "QuantGarden stacking MT", "status": "standby" },
+    { "id": "HopGate Replay", "casters": "Min", "focus": "Bridge stress replay", "status": "replay" }
+  ]
+}

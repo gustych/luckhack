@@ -526,10 +526,10 @@ func initDemoMode(m *model) {
 **Priority:** HIGH | **Effort:** 2-3 days | **Impact:** Always-on comms + broadcast presence
 
 #### Problem
-No direct channel to coordinate players and staff before/during/after the event, and no “sports desk” experience for spectators watching the demo.
+No direct channel to coordinate players and staff before/during/after the event, and no “sports desk” experience for spectators watching the demo. Scope: MCP is only used for platform ↔ Discord communication (no third-party APIs).
 
 #### Solution
-Ship an MCP server (Dockerized) that mounts into Discord to: announce phases, answer FAQs, mirror receipts, and drive a spectator live stream with commentary overlays. Use the same container to front an RTMP/HLS relay for a “LuckHack Live” channel plus a spectator view inside the TUI demo.
+Ship an MCP server (Dockerized) that mounts into Discord to: announce phases, answer FAQs, mirror receipts, and drive a spectator live stream with commentary overlays. Use the same container to front an RTMP/HLS relay for a “LuckHack Live” channel plus a spectator view inside the TUI demo. MCP actions remain strictly platform-local and post only to Discord.
 
 #### Implementation
 

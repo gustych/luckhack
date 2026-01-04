@@ -116,6 +116,17 @@
         color: var(--warn);
       }
 
+      .pill-small {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 8px;
+        border-radius: 10px;
+        border: 1px solid var(--border2);
+        background: rgba(17, 33, 24, 0.4);
+        font-size: 11px;
+      }
+
       .main {
         max-width: 1260px;
         width: 100%;
@@ -256,18 +267,22 @@
       .table td {
         text-align: left;
         padding: 8px 6px;
-        border-bottom: 1px solid rgba(72, 255, 161, 0.12);
         font-size: 12px;
       }
 
       .table th {
         color: var(--muted);
         font-weight: 800;
+        border-bottom: 1px dashed rgba(72, 255, 161, 0.24);
+      }
+
+      .table tbody tr + tr {
+        border-top: 1px dashed rgba(72, 255, 161, 0.14);
       }
 
       .side {
         display: grid;
-        grid-template-rows: auto 1fr;
+        grid-template-rows: auto auto 1fr;
       }
 
       .side-head {
@@ -288,6 +303,29 @@
       .side-head small {
         color: var(--muted);
         font-size: 12px;
+      }
+
+      .broadcast {
+        margin: 10px;
+        padding: 10px;
+        border-radius: 12px;
+        border: 1px solid var(--border);
+        background: rgba(0, 0, 0, 0.18);
+        display: grid;
+        gap: 6px;
+      }
+
+      .broadcast .head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .broadcast .k {
+        color: var(--muted);
+        font-size: 12px;
+        line-height: 1.5;
       }
 
       .log {
@@ -448,7 +486,6 @@
           <button type="button" data-view="bounties"><span>bounties</span><span class="kbd">b</span></button>
           <button type="button" data-view="duels"><span>duels</span><span class="kbd">d</span></button>
           <button type="button" data-view="leaderboard"><span>leaderboard</span><span class="kbd">l</span></button>
-          <button type="button" data-view="spectators"><span>spectators</span><span class="kbd">s</span></button>
           <button type="button" data-view="logs"><span>logs</span><span class="kbd">g</span></button>
           <button type="button" data-view="help"><span>help</span><span class="kbd">?</span></button>
 
@@ -700,66 +737,6 @@
             </div>
           </div>
 
-          <div class="tui-view" id="view-spectators" style="display: none">
-            <h2>spectators</h2>
-            <p>Broadcast monitor for demo viewers, casters, and live commentary.</p>
-            <div class="box">
-              <div class="grid2">
-                <div class="proto">
-                  <div><b>LuckHack Live</b> <span class="muted2">broadcast channel</span></div>
-                  <div class="k">
-                    live_viewers=<span id="viewerCurrent">5,420</span> • peak=<span id="viewerPeak" data-peak="7800">7,800</span> •
-                    stream=rtmp://mcp-discord/live/luckhack • chat=discord://luckhack-live
-                  </div>
-                </div>
-                <div class="proto">
-                  <div><b>Casting desk</b> <span class="muted2">commentary</span></div>
-                  <div class="k">on_air=<span id="casterNames">Rhea + Lin</span> • delay=12s • clips via <span class="kbd">clip_request</span> (MCP)</div>
-                </div>
-              </div>
-              <table class="table">
-                <thead>
-                  <tr>
-                    <th>feed</th>
-                    <th>viewers</th>
-                    <th>casters</th>
-                    <th>focus</th>
-                    <th>status</th>
-                  </tr>
-                </thead>
-                <tbody id="spectatorRows">
-                  <tr>
-                    <td>DriftSwap Live</td>
-                    <td>2,480</td>
-                    <td>Rhea + Lin</td>
-                    <td>BayesBandits vs DataDrifters</td>
-                    <td class="ok">on air</td>
-                  </tr>
-                  <tr>
-                    <td>VaultLend Live</td>
-                    <td>1,780</td>
-                    <td>Kai</td>
-                    <td>QuantGarden stacking MT</td>
-                    <td class="ok">on air</td>
-                  </tr>
-                  <tr>
-                    <td>HopGate Replay</td>
-                    <td>620</td>
-                    <td>Min</td>
-                    <td>Bridge stress replay</td>
-                    <td class="warn">replay</td>
-                  </tr>
-                </tbody>
-              </table>
-              <pre class="ascii" id="spectatorMosaic">[ON AIR ] DriftSwap Live   | BayesBandits vs DataDrifters | 2,480 watching | caster=Rhea + Lin
-[ON AIR ] VaultLend Live   | QuantGarden stacking MT       | 1,780 watching | caster=Kai
-[REPLAY ] HopGate Replay   | Bridge stress replay          |   620 watching | caster=Min</pre>
-              <div class="hint">
-                Example: <span class="kbd">screen spectators</span> • <span class="kbd">broadcast status</span> • <span class="kbd">announce_phase</span> (MCP)
-              </div>
-            </div>
-          </div>
-
           <div class="tui-view" id="view-logs" style="display: none">
             <h2>logs</h2>
             <p>Append-only audit log. Export is deterministic and dispute-friendly.</p>
@@ -788,7 +765,7 @@
               <div class="hint">
                 Views: <span class="kbd">a</span> arena • <span class="kbd">f</span> forecast • <span class="kbd">m</span> market •
                 <span class="kbd">b</span> bounties • <span class="kbd">d</span> duels • <span class="kbd">l</span> leaderboard •
-                <span class="kbd">s</span> spectators • <span class="kbd">g</span> logs • <span class="kbd">?</span> help
+                <span class="kbd">g</span> logs • <span class="kbd">?</span> help
               </div>
               <div class="hint" style="margin-top: 10px">
                 Prompt-second: press <span class="kbd">:</span> to focus command bar. Toggle prompt-only with <span class="kbd">Ctrl+P</span>.
@@ -810,6 +787,14 @@
           <div class="side-head">
             <b>OUTPUT</b>
             <small><span class="kbd">Ctrl+P</span> prompt-only</small>
+          </div>
+          <div class="broadcast" id="broadcastCard">
+            <div class="head">
+              <div><b>LuckHack Live</b> <span class="muted">broadcast</span></div>
+              <span class="pill-small ok" id="broadcastStatus">on air</span>
+            </div>
+            <div class="k">feed=<span id="broadcastFeed">DriftSwap Live</span> • casters=<span id="broadcastCasters">Rhea + Lin</span> • delay=12s</div>
+            <div class="k muted">clip_request (MCP) drops replay markers; viewer counts hidden in demo</div>
           </div>
           <div class="log" id="output"></div>
         </aside>
@@ -855,11 +840,9 @@
       const duelRowsEl = document.getElementById("duelRows");
       const logRowsEl = document.getElementById("logRows");
       const leaderboardRowsEl = document.getElementById("leaderboardRows");
-      const spectatorRowsEl = document.getElementById("spectatorRows");
-      const viewerCurrentEl = document.getElementById("viewerCurrent");
-      const viewerPeakEl = document.getElementById("viewerPeak");
-      const castersEl = document.getElementById("casterNames");
-      const spectatorMosaicEl = document.getElementById("spectatorMosaic");
+      const broadcastFeedEl = document.getElementById("broadcastFeed");
+      const broadcastCastersEl = document.getElementById("broadcastCasters");
+      const broadcastStatusEl = document.getElementById("broadcastStatus");
 
       let auditLog = [];
       let history = [];
@@ -873,12 +856,11 @@
         HopGate: { pool: 9000, share: 0.011 },
         MintPark: { pool: 11000, share: 0.02 },
       };
-      const spectatorFeeds = [
-        { id: "DriftSwap Live", viewers: 2480, casters: "Rhea + Lin", focus: "BayesBandits vs DataDrifters", status: "on air" },
-        { id: "VaultLend Live", viewers: 1780, casters: "Kai", focus: "QuantGarden stacking MT", status: "on air" },
-        { id: "HopGate Replay", viewers: 620, casters: "Min", focus: "Bridge stress replay", status: "replay" },
-      ];
-      let spectatorPeak = 7800;
+      const overlayState = {
+        feed: "DriftSwap Live",
+        casters: "Rhea + Lin",
+        status: "on air",
+      };
 
       function now() {
         const d = new Date();
@@ -972,44 +954,30 @@
         return `${(n * 100).toFixed(1)}%`;
       }
 
-      function renderSpectators() {
-        if (!spectatorRowsEl) return;
-        let total = 0;
-        spectatorRowsEl.innerHTML = "";
-        for (const feed of spectatorFeeds) {
-          total += feed.viewers;
-          const tr = document.createElement("tr");
-          const statusClass = feed.status === "on air" ? "ok" : feed.status === "replay" ? "warn" : "muted2";
-          tr.innerHTML = `<td>${escapeHtml(feed.id)}</td><td>${fmtInt(feed.viewers)}</td><td>${escapeHtml(
-            feed.casters
-          )}</td><td>${escapeHtml(feed.focus)}</td><td class="${statusClass}">${escapeHtml(feed.status)}</td>`;
-          spectatorRowsEl.appendChild(tr);
-        }
-        if (viewerCurrentEl) viewerCurrentEl.textContent = fmtInt(total);
-        if (total > spectatorPeak) spectatorPeak = total;
-        if (viewerPeakEl) viewerPeakEl.textContent = fmtInt(spectatorPeak);
-        const liveCaster = spectatorFeeds.find((f) => f.status === "on air");
-        if (castersEl && liveCaster) castersEl.textContent = liveCaster.casters;
-        renderSpectatorMosaic();
+      function renderBroadcast() {
+        if (!broadcastFeedEl || !broadcastCastersEl || !broadcastStatusEl) return;
+        broadcastFeedEl.textContent = overlayState.feed;
+        broadcastCastersEl.textContent = overlayState.casters;
+        broadcastStatusEl.textContent = overlayState.status;
+        broadcastStatusEl.className = overlayState.status === "on air" ? "pill-small ok" : "pill-small warn";
       }
 
-      function renderSpectatorMosaic() {
-        if (!spectatorMosaicEl) return;
-        const lines = spectatorFeeds.map((feed) => {
-          const status = (feed.status || "").toUpperCase().padEnd(7, " ");
-          const watchers = fmtInt(feed.viewers).padStart(5, " ");
-          return `[${status}] ${feed.id.padEnd(15, " ")} | ${feed.focus} | ${watchers} watching | caster=${feed.casters}`;
-        });
-        spectatorMosaicEl.textContent = lines.join("\n");
-      }
-
-      function tickSpectators() {
-        if (!spectatorRowsEl) return;
-        for (const feed of spectatorFeeds) {
-          const delta = Math.floor(Math.random() * 70) - 20; // -20..49
-          feed.viewers = Math.max(120, feed.viewers + delta);
+      async function loadOverlay() {
+        try {
+          const res = await fetch("overlay.json", { cache: "no-store" });
+          if (!res.ok) return renderBroadcast();
+          const data = await res.json();
+          if (data?.feeds?.length) {
+            const primary = data.feeds.find((f) => f.status === "on air") || data.feeds[0];
+            overlayState.feed = primary?.id || overlayState.feed;
+            overlayState.casters = primary?.casters || overlayState.casters;
+            overlayState.status = primary?.status || overlayState.status;
+          }
+          if (data?.casters) overlayState.casters = data.casters;
+          renderBroadcast();
+        } catch (err) {
+          renderBroadcast();
         }
-        renderSpectators();
       }
 
       function renderProtocolMetrics() {
@@ -1291,7 +1259,6 @@
           b: "bounties",
           d: "duels",
           l: "leaderboard",
-          s: "spectators",
           g: "logs",
           "?": "help",
         };
@@ -1344,8 +1311,9 @@
       renderProtocolMetrics();
       recomputeLeaderboard();
       refreshLogTable();
-      renderSpectators();
-      setInterval(tickSpectators, 2600);
+      renderBroadcast();
+      loadOverlay();
+      setInterval(loadOverlay, 8000);
     </script>
   </body>
 </html>
