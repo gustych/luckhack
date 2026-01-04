@@ -20,6 +20,7 @@ import (
 	"luckhack-ssh/pkg/teams"
 	"luckhack-ssh/pkg/validation"
 	"luckhack-ssh/pkg/wallets"
+	"luckhack-ssh/pkg/duel"
 
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
@@ -60,6 +61,7 @@ var (
 	tokenLedger     *ledger.Registry
 	paymentMonitor  *payments.Monitor
 	bountyManager   *bounty.Manager
+	duelQueue       *duel.Queue
 )
 
 func main() {
@@ -113,6 +115,10 @@ func main() {
 	_ = bountyManager.AddBounty(bounty.Bounty{ID: "discovery", Title: "Discovery(HopGate_snapshot)", RewardMT: 200, Metric: "discovery"})
 	_ = bountyManager.AddBounty(bounty.Bounty{ID: "efficiency", Title: "Efficiency(Δscore/Δcost)", RewardMT: 150, Metric: "efficiency"})
 	log.Info("Bounty manager initialized", "open", len(bountyManager.ListOpen()))
+
+	// Initialize duel queue with per-team cap 1
+	duelQueue = duel.NewQueue(1)
+	log.Info("Duel queue initialized", "max_per_team", 1)
 
 	s, err := wish.NewServer(
 		wish.WithAddress(net.JoinHostPort(host, port)),
@@ -333,7 +339,7 @@ var commandRegistry = []commandDef{
 	},
 	{
 		name:        "duels",
-		subcommands: []string{"queue"},
+		subcommands: []string{"queue", "status", "pop"},
 		flags:       []string{"--entry"},
 	},
 	{
@@ -1150,46 +1156,79 @@ func (m *model) handleDuels(parts []string) {
 	}
 
 	if len(parts) < 2 {
-		m.addLog("err", "Usage: duels queue --entry <int>", "bad")
+		m.addLog("err", "Usage: duels queue --entry <int> | duels status | duels pop", "bad")
 		return
 	}
 
-	if parts[1] != "queue" {
-		m.addLog("err", "Unknown duels subcommand. Use: duels queue", "bad")
-		return
-	}
-
-	entryStr := getFlag(parts, "--entry")
-	var entry int = 10
-	if entryStr != "" {
-		var err error
-		entry, err = validation.ValidateInteger("entry", entryStr, validation.MinEntryFee, validation.MaxEntryFee)
-		if err != nil {
-			m.addLog("err", fmt.Sprintf("Invalid entry fee: %v", err), "bad")
-			securityLogger.LogValidationFailure(m.teamID, m.sessionID, entryStr, "invalid_entry_fee")
-			return
-		}
-	}
-
-	if m.ledger != nil {
-		if _, err := m.ledger.Debit(m.teamID, ledger.TokenMT, entry, "duel entry", "duels queue"); err != nil {
-			if errors.Is(err, ledger.ErrInsufficientBalance) {
-				m.addLog("err", fmt.Sprintf("Insufficient MT. You have %d, entry is %d", m.mt, entry), "bad")
+	switch parts[1] {
+	case "queue":
+		entryStr := getFlag(parts, "--entry")
+		var entry int = 10
+		if entryStr != "" {
+			var err error
+			entry, err = validation.ValidateInteger("entry", entryStr, validation.MinEntryFee, validation.MaxEntryFee)
+			if err != nil {
+				m.addLog("err", fmt.Sprintf("Invalid entry fee: %v", err), "bad")
+				securityLogger.LogValidationFailure(m.teamID, m.sessionID, entryStr, "invalid_entry_fee")
 				return
 			}
-			m.addLog("err", fmt.Sprintf("Ledger error: %v", err), "bad")
+		}
+
+		if m.ledger != nil {
+			if _, err := m.ledger.Debit(m.teamID, ledger.TokenMT, entry, "duel entry", "duels queue"); err != nil {
+				if errors.Is(err, ledger.ErrInsufficientBalance) {
+					m.addLog("err", fmt.Sprintf("Insufficient MT. You have %d, entry is %d", m.mt, entry), "bad")
+					return
+				}
+				m.addLog("err", fmt.Sprintf("Ledger error: %v", err), "bad")
+				return
+			}
+			m.refreshBalances()
+		} else if entry > m.mt {
+			m.addLog("err", fmt.Sprintf("Insufficient MT. You have %d, entry is %d", m.mt, entry), "bad")
+			return
+		} else {
+			m.mt -= entry
+		}
+
+		if duelQueue != nil {
+			if err := duelQueue.Enqueue(m.teamID, entry); err != nil {
+				m.addLog("err", fmt.Sprintf("Queue error: %v", err), "bad")
+				return
+			}
+			if match, ok := duelQueue.PopMatch(); ok {
+				m.addLog("ok", fmt.Sprintf("Match found: %s vs %s (pot=%d MT)", match.Teams[0], match.Teams[1], match.EntryMT), "ok")
+			} else {
+				waiting := duelQueue.WaitingCount()
+				m.addLog("sys", fmt.Sprintf("Queued for duel with %d MT entry. Waiting=%d", entry, waiting), "ok")
+			}
+		} else {
+			m.addLog("ok", fmt.Sprintf("Queued for duel with %d MT entry. Matchmaking...", entry), "ok")
+		}
+		m.cost += 0.001
+
+	case "status":
+		if duelQueue == nil {
+			m.addLog("err", "Duel queue unavailable", "bad")
 			return
 		}
-		m.refreshBalances()
-	} else if entry > m.mt {
-		m.addLog("err", fmt.Sprintf("Insufficient MT. You have %d, entry is %d", m.mt, entry), "bad")
-		return
-	} else {
-		m.mt -= entry
-	}
+		waiting := duelQueue.WaitingCount()
+		m.addLog("sys", fmt.Sprintf("Duel queue: %d waiting", waiting), "ok")
 
-	m.cost += 0.001
-	m.addLog("ok", fmt.Sprintf("Queued for duel with %d MT entry. Matchmaking...", entry), "ok")
+	case "pop":
+		if duelQueue == nil {
+			m.addLog("err", "Duel queue unavailable", "bad")
+			return
+		}
+		if match, ok := duelQueue.PopMatch(); ok {
+			m.addLog("ok", fmt.Sprintf("Match paired: %s vs %s (pot=%d MT)", match.Teams[0], match.Teams[1], match.EntryMT), "ok")
+		} else {
+			m.addLog("warn", "Not enough teams to match", "warn")
+		}
+
+	default:
+		m.addLog("err", "Unknown duels subcommand. Use: duels queue | duels status | duels pop", "bad")
+	}
 }
 
 func (m *model) handleBounties(parts []string) {
