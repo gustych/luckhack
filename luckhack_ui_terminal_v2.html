@@ -901,6 +901,9 @@
 	              <div class="hint" style="margin-top: 10px">
 	                Pools: each protocol has a fixed points pool per epoch; your “share” is a visible, competitive quantity.
 	              </div>
+              <div class="hint" style="margin-top: 10px">
+                Glossary: <span class="kbd">glossary</span> • <span class="kbd">glossary combinedscore</span> • <span class="kbd">glossary search tokens</span>
+              </div>
 	            </div>
 	          </div>
         </section>
@@ -967,6 +970,7 @@
       const broadcastCastersEl = document.getElementById("broadcastCasters");
       const broadcastStatusEl = document.getElementById("broadcastStatus");
       const phaseBannerEl = document.getElementById("phaseBanner");
+      const glossaryOutputEl = document.getElementById("output");
 
       let auditLog = [];
       let history = [];
@@ -1008,6 +1012,98 @@
         wallet: false,
         payment: false,
         rules: false,
+      };
+      const glossaryData = {
+        forecastscore: {
+          short: "Points from prediction accuracy using proper scoring rules.",
+          long: "Rewards calibrated predictions; miscalibration is penalized.",
+          category: "scoring",
+          examples: ["forecast submit --protocol DriftSwap --ev 180 --sd 95"],
+        },
+        gamescore: {
+          short: "Points - Cost - Risk penalty.",
+          long: "GameScore = Points - λ*Cost - ρ*Risk; efficiency matters.",
+          category: "scoring",
+          examples: ["act --protocol DriftSwap --action deposit --amount 100"],
+        },
+        combinedscore: {
+          short: "Leaderboard score; tie-breakers apply.",
+          long: "Tie-breakers: ForecastScore → Cost → MT remaining. MT is not score.",
+          category: "scoring",
+          examples: ["Leaderboard rank uses CombinedScore only."],
+        },
+        at: {
+          short: "Access Token: entry chip.",
+          long: "AT is for entry/skip; never part of score.",
+          category: "tokens",
+          examples: ["Spend AT to enter episodes; not redeemable."],
+        },
+        mt: {
+          short: "Merit Token: spendable for tools/tie-breakers.",
+          long: "MT is spendable in-game; remaining MT is a tie-breaker.",
+          category: "tokens",
+          examples: ["market bid --item OracleQuerySlot --bid 18"],
+        },
+        tiebreakers: {
+          short: "ForecastScore → Cost → MT remaining.",
+          long: "Used when CombinedScore ties.",
+          category: "scoring",
+          examples: ["Keep cost low; conserve MT for ties."],
+        },
+        pool: {
+          short: "Fixed points per protocol per epoch.",
+          long: "Teams compete for share; pool size is known.",
+          category: "gameplay",
+          examples: ["DriftSwap pool=12,000 points; share=2.8%"],
+        },
+        share: {
+          short: "Your percentage of a protocol pool.",
+          long: "Acting shifts share up/down; visible to all.",
+          category: "gameplay",
+          examples: ["share=2.8% on DriftSwap"],
+        },
+        epoch: {
+          short: "A full round of phases.",
+          long: "Includes forecast, action, settle; settles pools and leaderboard.",
+          category: "gameplay",
+          examples: ["epoch 3/6"],
+        },
+        phase: {
+          short: "Sub-stage inside an epoch.",
+          long: "forecast → action → settle; timers enforce pacing.",
+          category: "gameplay",
+          examples: ["phase=FORECAST t=12:18"],
+        },
+        payout: {
+          short: "Prize if ended now.",
+          long: "Based on published ladder; updates with rank.",
+          category: "economy",
+          examples: ["payout=$7,000 for rank 3"],
+        },
+        auction: {
+          short: "Sealed-bid, uniform-price MT markets.",
+          long: "MT only; per-team caps; clearing is uniform-price.",
+          category: "economy",
+          examples: ["market bid --item OracleQuerySlot --bid 18"],
+        },
+        bounty: {
+          short: "Auto-verified tasks mint MT.",
+          long: "Deterministic payouts from fixed pools; no manual judging.",
+          category: "economy",
+          examples: ["Efficiency(Δscore/Δcost)"],
+        },
+        duel: {
+          short: "Matchmade sealed mini-episodes.",
+          long: "Burn MT to enter; rewards from duel pool; caps apply.",
+          category: "gameplay",
+          examples: ["duels queue --entry 10"],
+        },
+        demo: {
+          short: "Sandbox with AI opponents, fast epochs, no payment.",
+          long: "Clearly labeled; skips payment checks; speeds phases.",
+          category: "meta",
+          examples: ["./luckhack-ssh --demo --port 2223"],
+        },
       };
 
       function now() {
@@ -1170,6 +1266,32 @@
         broadcastCastersEl.textContent = overlayState.casters;
         broadcastStatusEl.textContent = overlayState.status;
         broadcastStatusEl.className = overlayState.status === "on air" ? "pill-small ok" : "pill-small warn";
+      }
+
+      function renderGlossary(termKey) {
+        const t = glossaryData[termKey.toLowerCase()];
+        if (!t) {
+          out("err", `term not found: ${termKey}`, "bad");
+          return;
+        }
+        out("gloss", `${t.short} [${t.category}]`, "ok");
+        if (t.long) out("gloss", t.long, "muted");
+        if (t.examples?.length) {
+          for (const ex of t.examples) out("gloss", `eg: ${ex}`, "muted");
+        }
+      }
+
+      function renderGlossaryList(query) {
+        const keys = Object.keys(glossaryData);
+        const filtered = query
+          ? keys.filter((k) => k.includes(query.toLowerCase()) || glossaryData[k].category.includes(query.toLowerCase()))
+          : keys;
+        const sorted = filtered.sort((a, b) => glossaryData[a].category.localeCompare(glossaryData[b].category) || a.localeCompare(b));
+        out("gloss", `terms (${sorted.length}):`, "ok");
+        for (const k of sorted) {
+          const t = glossaryData[k];
+          out("gloss", `${t.Name || k}: ${t.short} [${t.category}]`, "muted");
+        }
       }
 
       async function loadOverlay() {
@@ -1449,6 +1571,19 @@
           out("ai", `plan id=${plan.planId} (${plan.cmds.length} commands)`, "warn");
           for (let i = 0; i < plan.cmds.length; i++) out("ai", `${i + 1}) ${plan.cmds[i]}`, "muted");
           out("ai", `review then run: ai approve ${plan.planId}`, "warn");
+        }
+
+        if (head === "glossary") {
+          const term = parts[1];
+          const search = parts[1] === "search" ? parts.slice(2).join(" ") : null;
+          if (!term) {
+            renderGlossaryList("");
+          } else if (search) {
+            renderGlossaryList(search);
+          } else {
+            renderGlossary(term);
+          }
+          return;
         }
 
         if (head === "ai" && parts[1] === "approve") {
