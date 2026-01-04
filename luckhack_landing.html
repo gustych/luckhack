@@ -10,26 +10,45 @@
     />
     <style>
       :root {
-        --bg: #060a07;
-        --panel: rgba(17, 33, 24, 0.55);
-        --panel2: rgba(0, 0, 0, 0.22);
-        --border: rgba(72, 255, 161, 0.22);
-        --border2: rgba(72, 255, 161, 0.14);
-        --text: rgba(208, 255, 227, 0.92);
-        --muted: rgba(208, 255, 227, 0.66);
-        --muted2: rgba(208, 255, 227, 0.48);
-        --accent: #48ffa1;
-        --accent2: #46d4ff;
-        --warn: #ffd166;
-        --bad: #ff4d6d;
-        --shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
-        --radius: 14px;
-        --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-        --ui: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+        --bg: #000000;
+        --panel: #0a0f0b;
+        --panel2: #000000;
+        --border: #33ff00;
+        --border2: #1a8000;
+        --text: #33ff00;
+        --muted: #1a8000;
+        --muted2: #0d4000;
+        --accent: #33ff00;
+        --accent2: #33ff00;
+        --warn: #ffff00;
+        --bad: #ff0000;
+        --shadow: none;
+        --radius: 0px;
+        --mono: "Courier New", Courier, monospace;
+        --ui: "Courier New", Courier, monospace;
+        --glow: 0 0 10px rgba(51, 255, 0, 0.45);
       }
 
       * {
         box-sizing: border-box;
+        border-radius: 0 !important;
+      }
+
+      @keyframes blink {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0; }
+      }
+
+      @keyframes flicker {
+        0% { opacity: 0.95; }
+        5% { opacity: 0.8; }
+        10% { opacity: 0.95; }
+        15% { opacity: 0.4; }
+        20% { opacity: 0.95; }
+        50% { opacity: 0.95; }
+        55% { opacity: 0.7; }
+        60% { opacity: 0.95; }
+        100% { opacity: 0.95; }
       }
 
       html,
@@ -37,21 +56,29 @@
         height: 100%;
       }
 
+      body::before {
+        content: " ";
+        display: block;
+        position: absolute;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        right: 0;
+        background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+        z-index: 2;
+        background-size: 100% 2px, 3px 100%;
+        pointer-events: none;
+      }
+
       body {
         margin: 0;
-        background: radial-gradient(900px 450px at 10% 0%, rgba(72, 255, 161, 0.12), transparent 55%),
-          radial-gradient(900px 450px at 90% 0%, rgba(70, 212, 255, 0.12), transparent 55%),
-          repeating-linear-gradient(
-            0deg,
-            rgba(255, 255, 255, 0.02),
-            rgba(255, 255, 255, 0.02) 1px,
-            transparent 1px,
-            transparent 4px
-          ),
-          var(--bg);
+        background: var(--bg);
         color: var(--text);
         font-family: var(--mono);
         font-variant-numeric: tabular-nums;
+        overflow-x: hidden;
+        text-shadow: var(--glow);
+        animation: flicker 4s infinite;
       }
 
       a {
@@ -169,9 +196,9 @@
 
       .progress-bar {
         height: 100%;
-        width: 8%;
+        width: 0%;
         background: linear-gradient(90deg, var(--accent), var(--accent2));
-        animation: loadbar 2s ease forwards;
+        /* animation handled by JS now */
       }
 
       @keyframes loadbar {
@@ -424,7 +451,10 @@
 
       a.action:hover,
       button.action:hover {
-        border-color: rgba(72, 255, 161, 0.45);
+        border-color: var(--accent);
+        background: var(--accent);
+        color: var(--bg);
+        box-shadow: var(--glow);
       }
 
       a.action.primary,
@@ -672,22 +702,29 @@
     ██║     ██║   ██║██║     ██╔═██╗ ██╔══██║██╔══██║██║     ██╔═██╗
     ███████╗╚██████╔╝╚██████╗██║  ██╗██║  ██║██║  ██║╚██████╗██║  ██╗
     ╚══════╝ ╚═════╝  ╚═════╝╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝ ╚═════╝╚═╝  ╚═╝</pre>
-        <div class="progress" aria-label="loading progress">
+        <div id="loadingProgress" class="progress" aria-label="loading progress" style="display: none; margin-top: 12px;">
           <div class="progress-bar"></div>
         </div>
-        <div class="actions" style="margin-top: 12px">
-          <button class="action primary" type="button" id="enterBtn">Tap or click to enter</button>
+        <div id="enterAction" class="actions" style="margin-top: 12px; justify-content: center;">
+          <button class="action primary" type="button" id="enterBtn" style="font-size: 14px; padding: 12px 24px;">[ ENTER SYSTEM ]</button>
         </div>
       </div>
     </div>
     <div class="app">
       <header class="topbar">
         <div class="topbar-inner">
-          <div class="brand">
-            <div class="sig" aria-hidden="true"></div>
-            <div>
-              <h1>LuckHack // SSH-Only Statistics Tournament for Reward Distributions</h1>
-              <small>
+          <div class="brand" style="display: flex; gap: 12px; align-items: center;">
+            <a href="/" class="action" style="padding: 4px 8px; height: auto; border: none; background: transparent;">
+            <pre style="margin: 0; font-size: clamp(3px, 1vw, 6px); line-height: 1; color: var(--accent); white-space: pre;">
+██╗     ██╗   ██╗ ██████╗██╗  ██╗██╗  ██╗ █████╗  ██████╗██╗  ██╗
+██║     ██║   ██║██╔════╝██║ ██╔╝██║  ██║██╔══██╗██╔════╝██║ ██╔╝
+██║     ██║   ██║██║     █████╔╝ ███████║███████║██║     █████╔╝
+██║     ██║   ██║██║     ██╔═██╗ ██╔══██║██╔══██║██║     ██╔═██╗
+███████╗╚██████╔╝╚██████╗██║  ██╗██║  ██║██║  ██║╚██████╗██║  ██╗
+╚══════╝ ╚═════╝  ╚═════╝╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝ ╚═════╝╚═╝  ╚═╝</pre>
+            </a>
+            <div style="display: flex; flex-direction: column; justify-content: center;">
+              <small style="font-size: 11px; color: var(--muted); max-width: 600px; line-height: 1.4;">
                 A 24h online arena where you turn “reward distribution luck” into expected value via forecasting + experiment design — fully
                 auto-scored, no pitch decks.
               </small>
@@ -1163,7 +1200,7 @@
 
       <footer class="bottombar" aria-label="command bar">
         <div class="bottombar-inner">
-          <div class="prompt">luckhack&gt;</div>
+          <div class="prompt">luckhack&gt;<span style="animation: blink 1s step-end infinite">_</span></div>
           <input
             id="cmd"
             type="text"
@@ -1363,11 +1400,39 @@ logs export --format json</pre>
         loadingScreen.classList.add("hidden");
       }
 
+      function startLoadingSequence() {
+        const btn = document.getElementById("enterBtn");
+        const actionDiv = document.getElementById("enterAction");
+        const progressDiv = document.getElementById("loadingProgress");
+        const bar = progressDiv.querySelector(".progress-bar");
+
+        // Hide button, show progress
+        if (actionDiv) actionDiv.style.display = "none";
+        if (progressDiv) progressDiv.style.display = "block";
+
+        // Force reflow
+        void progressDiv.offsetWidth;
+
+        // Start animation manually via style or class
+        // We defined keyframes 'loadbar', let's set animation duration
+        if (bar) {
+            bar.style.animation = "none";
+            void bar.offsetWidth; // trigger reflow
+            bar.style.animation = "loadbar 2.8s ease-in-out forwards";
+        }
+
+        // Wait for animation
+        setTimeout(hideLoading, 3000);
+      }
+
       window.addEventListener("load", () => {
         runTypewriter();
-        setTimeout(hideLoading, 1600);
-        document.getElementById("enterBtn")?.addEventListener("click", hideLoading);
-        loadingScreen?.addEventListener("click", hideLoading);
+        // Remove auto-hide
+        // setTimeout(hideLoading, 1600);
+        
+        document.getElementById("enterBtn")?.addEventListener("click", startLoadingSequence);
+        // We don't want clicking anywhere else to bypass it now
+        // loadingScreen?.addEventListener("click", hideLoading); 
       });
 
       function setReceipt(text, tone) {
