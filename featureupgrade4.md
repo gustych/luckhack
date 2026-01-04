@@ -73,7 +73,7 @@ PHASE 2 (WEEKS 4-5): UX QUICK WINS [PARALLEL]
 
 PHASE 3 (WEEKS 6-7): TOKEN ECONOMY & PAYMENTS
 ├── ETH Payment Integration (4 days) ← NEW
-├── AT/MT Ledger (2 days)
+├── AT/MT Ledger (2 days) [TUI mock ledger done; backend pending]
 ├── Auction House (2 days)
 ├── Bounty Board (2 days)
 └── Duel System (2 days)
@@ -1134,7 +1134,7 @@ func (a *AuditLog) Append(entry AuditEntry) error {
 
 | Day | Task | Owner | Deliverable |
 |-----|------|-------|-------------|
-| 1-2 | AT/MT ledger | Backend | Two-balance system |
+| 1-2 | AT/MT ledger | Backend | Two-balance system + ledger export |
 | 3-4 | Auction house | Backend | Sealed-bid auctions |
 | 5-6 | Bounty board | Backend | Auto-verified bounties |
 | 7-8 | Duel system | Backend | Matchmaking, pools |
