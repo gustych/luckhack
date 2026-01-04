@@ -8,13 +8,15 @@ import (
 	"net"
 	"os"
 	"os/signal"
-	"strings"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
+	xssh "golang.org/x/crypto/ssh"
 	"luckhack-ssh/pkg/bounty"
 	"luckhack-ssh/pkg/duel"
+	"luckhack-ssh/pkg/fuzzy"
 	"luckhack-ssh/pkg/ledger"
 	"luckhack-ssh/pkg/payments"
 	"luckhack-ssh/pkg/protocols"
@@ -24,7 +26,6 @@ import (
 	"luckhack-ssh/pkg/teams"
 	"luckhack-ssh/pkg/validation"
 	"luckhack-ssh/pkg/wallets"
-	xssh "golang.org/x/crypto/ssh"
 
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
@@ -61,20 +62,38 @@ var (
 )
 
 var (
-	teamRegistry    *teams.Registry
-	sessionManager  *sessions.Manager
-	walletRegistry  *wallets.Registry
-	rateLimiter     *validation.CommandRateLimiter
-	securityLogger  *validation.SecurityLogger
-	tokenLedger     *ledger.Registry
-	paymentMonitor  *payments.Monitor
-	bountyManager   *bounty.Manager
-	duelQueue       *duel.Queue
+	teamRegistry   *teams.Registry
+	sessionManager *sessions.Manager
+	walletRegistry *wallets.Registry
+	rateLimiter    *validation.CommandRateLimiter
+	securityLogger *validation.SecurityLogger
+	tokenLedger    *ledger.Registry
+	paymentMonitor *payments.Monitor
+	bountyManager  *bounty.Manager
+	duelQueue      *duel.Queue
 
 	// Postgres storage (nil if DB_URL not set)
 	pgStore     storage.Store
 	storageType storage.StorageType
+
+	// Fuzzy matching thresholds (0-100). Override via env:
+	// FUZZY_CMD_THRESHOLD, FUZZY_SUB_THRESHOLD, FUZZY_FLAG_THRESHOLD.
+	fuzzyCommandThreshold = thresholdFromEnv("FUZZY_CMD_THRESHOLD", 60)
+	fuzzySubThreshold     = thresholdFromEnv("FUZZY_SUB_THRESHOLD", 55)
+	fuzzyFlagThreshold    = thresholdFromEnv("FUZZY_FLAG_THRESHOLD", 45)
 )
+
+func thresholdFromEnv(key string, def int) int {
+	val := os.Getenv(key)
+	if val == "" {
+		return def
+	}
+	n, err := strconv.Atoi(val)
+	if err != nil || n < 0 || n > 100 {
+		return def
+	}
+	return n
+}
 
 func main() {
 	persistCfg := persistenceConfig{
@@ -99,32 +118,32 @@ func main() {
 		log.Info("Using JSON file storage (DB_URL not set)")
 	}
 
-    // Initialize team registry
-    registry, err := teams.NewRegistry(teamsFile)
-    if err != nil {
-        log.Error("Could not initialize team registry", "error", err)
-        os.Exit(1)
-    }
-    // Use Postgres if available
-    if pgStore != nil {
-        registry.UseStore(pgStore.Teams())
-        log.Info("Team registry using Postgres store")
-    }
-    teamRegistry = registry
-    log.Info("Team registry initialized", "file", teamsFile, "teams", len(registry.ListTeams()))
+	// Initialize team registry
+	registry, err := teams.NewRegistry(teamsFile)
+	if err != nil {
+		log.Error("Could not initialize team registry", "error", err)
+		os.Exit(1)
+	}
+	// Use Postgres if available
+	if pgStore != nil {
+		registry.UseStore(pgStore.Teams())
+		log.Info("Team registry using Postgres store")
+	}
+	teamRegistry = registry
+	log.Info("Team registry initialized", "file", teamsFile, "teams", len(registry.ListTeams()))
 
-    // Initialize session manager
-    manager, err := sessions.NewManager(sessionsFile)
-    if err != nil {
-        log.Error("Could not initialize session manager", "error", err)
-        os.Exit(1)
-    }
-    if pgStore != nil {
-        manager.UseStore(pgStore.Sessions())
-        log.Info("Session manager using Postgres store")
-    }
-    sessionManager = manager
-    log.Info("Session manager initialized", "file", sessionsFile)
+	// Initialize session manager
+	manager, err := sessions.NewManager(sessionsFile)
+	if err != nil {
+		log.Error("Could not initialize session manager", "error", err)
+		os.Exit(1)
+	}
+	if pgStore != nil {
+		manager.UseStore(pgStore.Sessions())
+		log.Info("Session manager using Postgres store")
+	}
+	sessionManager = manager
+	log.Info("Session manager initialized", "file", sessionsFile)
 
 	// Initialize wallet registry
 	walletReg, err := wallets.NewRegistry(walletsFile)
@@ -421,7 +440,7 @@ var commandRegistry = []commandDef{
 		name: "settle",
 	},
 	{
-		name: "admin",
+		name:        "admin",
 		subcommands: []string{"backup", "restore"},
 		flags:       []string{"--file"},
 	},
@@ -472,12 +491,11 @@ func (m *model) getAutocomplete(input string) []string {
 
 	// Check if we're completing a partial command
 	if len(parts) == 1 && !strings.HasSuffix(input, " ") {
-		var matches []string
+		candidates := make([]string, 0, len(commandRegistry))
 		for _, cmd := range commandRegistry {
-			if strings.HasPrefix(cmd.name, parts[0]) {
-				matches = append(matches, cmd.name)
-			}
+			candidates = append(candidates, cmd.name)
 		}
+		matches := fuzzy.Match(parts[0], candidates, fuzzyCommandThreshold)
 		return matches
 	}
 
@@ -504,27 +522,19 @@ func (m *model) getAutocomplete(input string) []string {
 	if len(parts) == 1 || (len(parts) == 2 && !strings.HasSuffix(input, " ")) {
 		// Offer subcommands
 		if len(cmdDef.subcommands) > 0 {
-			var matches []string
-			for _, sub := range cmdDef.subcommands {
-				if strings.HasPrefix(sub, lastToken) {
-					matches = append(matches, sub)
-				}
+			if lastToken == "" {
+				return append([]string{}, cmdDef.subcommands...)
 			}
-			if len(matches) > 0 {
+			if matches := fuzzy.Match(lastToken, cmdDef.subcommands, fuzzySubThreshold); len(matches) > 0 {
 				return matches
 			}
 		}
 		// Offer first argument values (like "view arena")
 		if vals, ok := cmdDef.flagValues[""]; ok {
-			var matches []string
-			for _, v := range vals {
-				if len(parts) == 2 && strings.HasPrefix(v, lastToken) {
-					matches = append(matches, v)
-				} else if len(parts) == 1 {
-					matches = append(matches, v)
-				}
+			if lastToken == "" {
+				return append([]string{}, vals...)
 			}
-			if len(matches) > 0 {
+			if matches := fuzzy.Match(lastToken, vals, fuzzySubThreshold); len(matches) > 0 {
 				return matches
 			}
 		}
@@ -546,13 +556,10 @@ func (m *model) getAutocomplete(input string) []string {
 		prevToken := parts[len(parts)-2]
 		if strings.HasPrefix(prevToken, "--") {
 			if vals, ok := cmdDef.flagValues[prevToken]; ok {
-				var matches []string
-				for _, v := range vals {
-					if strings.HasPrefix(v, lastToken) || strings.HasSuffix(input, " ") {
-						matches = append(matches, v)
-					}
+				if lastToken == "" || strings.HasSuffix(input, " ") {
+					return append([]string{}, vals...)
 				}
-				return matches
+				return fuzzy.Match(lastToken, vals, fuzzyFlagThreshold)
 			}
 		}
 	}
@@ -590,30 +597,30 @@ func initialModel(width, height int, renderer *lipgloss.Renderer, user, teamID, 
 	}
 
 	return model{
-		width:        width,
-		height:       height,
-		renderer:     renderer,
-		user:         user,
-		teamID:       teamID,
-		teamName:     displayName,
-		sessionToken: sessionToken,
-		sessionID:    sessionID,
-		showWelcome:  true,
-		currentView:  viewArena,
-		epoch:        3,
-		phase:        "FORECAST",
-		countdown:    738, // 12:18 in seconds
-		mt:           bal.MT,
-		at:           bal.AT,
-		gas:          0.018,
-		cost:         0.0,
+		width:         width,
+		height:        height,
+		renderer:      renderer,
+		user:          user,
+		teamID:        teamID,
+		teamName:      displayName,
+		sessionToken:  sessionToken,
+		sessionID:     sessionID,
+		showWelcome:   true,
+		currentView:   viewArena,
+		epoch:         3,
+		phase:         "FORECAST",
+		countdown:     738, // 12:18 in seconds
+		mt:            bal.MT,
+		at:            bal.AT,
+		gas:           0.018,
+		cost:          0.0,
 		forecastScore: 0,
-		score:        4982,
-		payout:       "$7,000",
-		input:        ti,
-		inputMode:    true,
-		ledger:       l,
-		paymentMon:   payMon,
+		score:         4982,
+		payout:        "$7,000",
+		input:         ti,
+		inputMode:     true,
+		ledger:        l,
+		paymentMon:    payMon,
 		protocols: []protocol{
 			{"DEX", "DriftSwap", "MED", 12000, 2.8, 180, 95, 0.002, nil},
 			{"LEND", "VaultLend", "HIGH", 18000, 3.6, 240, 70, 0.003, nil},
