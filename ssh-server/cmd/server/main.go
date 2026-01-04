@@ -364,6 +364,7 @@ type protocol struct {
 	ev, sd         int
 	cost           float64
 	forecast       *forecast
+	acts           int
 }
 
 type forecast struct {
@@ -396,6 +397,7 @@ type model struct {
 	paymentMon      *payments.Monitor
 	logs            []logEntry
 	protocols       []protocol
+	actions         []protocols.Action
 	input           textinput.Model
 	inputMode       bool
 	cmdHistory      []string
@@ -641,10 +643,10 @@ func initialModel(width, height int, renderer *lipgloss.Renderer, user, teamID, 
 		ledger:        l,
 		paymentMon:    payMon,
 		protocols: []protocol{
-			{"DEX", "DriftSwap", "MED", 12000, 2.8, 180, 95, 0.002, nil},
-			{"LEND", "VaultLend", "HIGH", 18000, 3.6, 240, 70, 0.003, nil},
-			{"BRIDGE", "HopGate", "LOW", 9000, 1.1, 90, 120, 0.001, nil},
-			{"NFT", "MintPark", "MED", 11000, 2.0, 140, 80, 0.002, nil},
+			{"DEX", "DriftSwap", "MED", 12000, 2.8, 180, 95, 0.002, nil, 0},
+			{"LEND", "VaultLend", "HIGH", 18000, 3.6, 240, 70, 0.003, nil, 0},
+			{"BRIDGE", "HopGate", "LOW", 9000, 1.1, 90, 120, 0.001, nil, 0},
+			{"NFT", "MintPark", "MED", 11000, 2.0, 140, 80, 0.002, nil, 0},
 		},
 		logs: []logEntry{
 			{time.Now().Format("15:04:05"), "sys", "Connected via SSH. Welcome to LuckHack!", "ok"},
@@ -1239,6 +1241,12 @@ func (m *model) handleAct(parts []string) {
 			m.cost += 0.001
 			points := amount / 10
 			m.score += points
+			m.protocols[i].acts++
+			m.actions = append(m.actions, protocols.Action{
+				Protocol: protocol,
+				Kind:     action,
+				Amount:   amount,
+			})
 			m.addLog("ok", fmt.Sprintf("Action executed: %s %s amount=%d (+%d pts)", protocol, action, amount, points), "ok")
 			return
 		}
@@ -1471,6 +1479,7 @@ func (m *model) settleEpoch(reason string) {
 			Pool:        p.pool,
 			Share:       p.share,
 			HasForecast: p.forecast != nil,
+			Actions:     p.acts,
 		}
 		if p.forecast != nil {
 			ps.ForecastEV = p.forecast.ev
@@ -1480,15 +1489,19 @@ func (m *model) settleEpoch(reason string) {
 		outcomesInput = append(outcomesInput, protocols.Outcome{Name: p.name, Pool: p.pool, Share: p.share})
 	}
 
-	outcomes := protocols.Resolve(m.epoch, outcomesInput)
+	outcomes := protocols.ResolveWithActions(m.epoch, outcomesInput, m.actions)
 
 	card := scoring.Calculate(protos, outcomes, m.cost, m.mt)
 	m.forecastScore = card.ForecastScore
 	m.score = card.GameScore
+	// Add outcome summaries to log for transparency.
+	for name, val := range outcomes {
+		m.addLog("muted", fmt.Sprintf("Outcome %s=%.2f (share=%.1f%%)", name, val, outcomeShare(protos, name)), "muted")
+	}
 
 	combined := scoring.Combined(card)
-	msg := fmt.Sprintf("Epoch %d settled. CombinedScore=%d (forecast=%d, game=%d, cost=%.3f, mt=%d)",
-		m.epoch, combined, m.forecastScore, m.score, m.cost, m.mt)
+	msg := fmt.Sprintf("Epoch %d settled. CombinedScore=%d (forecast=%d, game=%d, cost=%.3f, risk=%.2f, mt=%d)",
+		m.epoch, combined, m.forecastScore, m.score, m.cost, card.RiskPenalty, m.mt)
 	if reason != "" {
 		msg = fmt.Sprintf("%s [%s]", msg, reason)
 	}
@@ -1505,7 +1518,18 @@ func (m *model) settleEpoch(reason string) {
 	for i := range m.protocols {
 		m.protocols[i].share = 0
 		m.protocols[i].forecast = nil
+		m.protocols[i].acts = 0
 	}
+	m.actions = nil
+}
+
+func outcomeShare(protos []scoring.ProtocolState, name string) float64 {
+	for _, p := range protos {
+		if strings.EqualFold(p.Name, name) {
+			return p.Share
+		}
+	}
+	return 0
 }
 
 func (m *model) handleTeam(parts []string) {

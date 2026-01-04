@@ -8,38 +8,41 @@ type Card struct {
 	GameScore     int
 	Cost          float64
 	MT            int
+	RiskPenalty   float64
 }
 
 // ProtocolState represents the scoring state of a protocol for a team.
 type ProtocolState struct {
-	Pool       int     // total points available
-	Share      float64 // percent share of pool (0-100)
-	ForecastEV int
-	ForecastSD int
+	Pool        int     // total points available
+	Share       float64 // percent share of pool (0-100)
+	ForecastEV  int
+	ForecastSD  int
+	Actions     int // number of acts placed (for risk)
 	HasForecast bool
-	Name       string
+	Name        string
 }
 
 // Calculate computes forecast/game scores from protocol state and spend cost.
-// This is a deterministic placeholder to unblock integration: forecast score
-// uses a simplified log score against protocol outcomes; game score rewards share of pool.
+// - Forecast: log-likelihood of a normal forecast, scaled to points.
+// - GameScore: share of pool.
+// - RiskPenalty: exposure vs. forecast uncertainty.
 func Calculate(protos []ProtocolState, outcomes map[string]float64, cost float64, mt int) Card {
 	card := Card{Cost: cost, MT: mt}
 
 	for _, p := range protos {
 		if p.HasForecast {
 			outcome := outcomes[p.Name]
-			// Simple log score approximation for normal forecast (no constants).
 			if p.ForecastSD > 0 {
 				diff := (outcome - float64(p.ForecastEV)) / float64(p.ForecastSD)
-				logScore := -0.5 * diff * diff
-				score := int(math.Round(120 + logScore*40))
+				// Log likelihood of normal dist (up to constant), scaled to 0..200.
+				logLik := -0.5 * diff * diff
+				score := int(math.Round(100 + logLik*50))
 				if score < 0 {
 					score = 0
 				}
 				card.ForecastScore += score
-			} else {
-				card.ForecastScore += 0
+				// Risk penalty: more aggressive when acts are high and uncertainty low.
+				card.RiskPenalty += float64(p.Actions) * (1.0 / float64(p.ForecastSD)) * 0.25
 			}
 		}
 
@@ -52,11 +55,12 @@ func Calculate(protos []ProtocolState, outcomes map[string]float64, cost float64
 }
 
 // Combined returns the combined score used for leaderboard ordering.
-// CombinedScore = GameScore + ForecastScore - cost_penalty
+// CombinedScore = GameScore + ForecastScore - cost_penalty - risk_penalty
 // cost_penalty scales cost to an int to keep deterministic ordering.
 func Combined(c Card) int {
-	penalty := int(math.Round(c.Cost * 1000)) // 0.001 cost = 1 penalty point
-	return c.GameScore + c.ForecastScore - penalty
+	costPenalty := int(math.Round(c.Cost * 1000)) // 0.001 cost = 1 penalty point
+	riskPenalty := int(math.Round(c.RiskPenalty))
+	return c.GameScore + c.ForecastScore - costPenalty - riskPenalty
 }
 
 // TieBreakers returns the ordered tie-break values.
