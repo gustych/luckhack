@@ -371,6 +371,11 @@ var commandRegistry = []commandDef{
 		name: "settle",
 	},
 	{
+		name: "admin",
+		subcommands: []string{"backup", "restore"},
+		flags:       []string{"--file"},
+	},
+	{
 		name: "view",
 		flagValues: map[string][]string{
 			"": {"arena", "forecast", "market", "bounties", "duels", "leaderboard", "logs", "help"},
@@ -880,6 +885,8 @@ func (m *model) executeCommand(cmd string) {
 		m.handlePayment(parts)
 	case "ledger":
 		m.handleLedger(parts)
+	case "admin":
+		m.handleAdmin(parts)
 	case "view", "open":
 		if len(parts) > 1 {
 			m.handleView(parts[1])
@@ -1309,6 +1316,25 @@ func (m *model) handleBounties(parts []string) {
 	}
 
 	m.addLog("err", "Unknown bounties subcommand. Use: bounties list | bounties submit", "bad")
+}
+
+func (m *model) handleAdmin(parts []string) {
+	if len(parts) < 2 {
+		m.addLog("err", "Usage: admin <backup|restore> --file <path>", "bad")
+		return
+	}
+	file := getFlag(parts, "--file")
+	if file == "" {
+		file = "state_backup.json"
+	}
+	switch parts[1] {
+	case "backup":
+		m.addLog("warn", fmt.Sprintf("Backup placeholder: would save to %s", file), "warn")
+	case "restore":
+		m.addLog("warn", fmt.Sprintf("Restore placeholder: would load from %s", file), "warn")
+	default:
+		m.addLog("err", "Unknown admin subcommand. Use: backup | restore", "bad")
+	}
 }
 
 func (m *model) settleEpoch(reason string) {
