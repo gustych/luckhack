@@ -449,6 +449,9 @@ func teaHandler(s ssh.Session) (tea.Model, []tea.ProgramOption) {
 	cmdReg.Register(commands.SessionHandler{})
 	cmdReg.Register(commands.LedgerHandler{Ledger: tokenLedger})
 	cmdReg.Register(commands.PaymentHandler{Teams: teamRegistry, Wallets: walletRegistry, Monitor: paymentMonitor})
+	cmdReg.Register(commands.TeamHandler{Registry: teamRegistry})
+	cmdReg.Register(commands.AdminHandler{Teams: teamRegistry, Sessions: sessionManager, Wallets: walletRegistry, Ledger: tokenLedger})
+	cmdReg.Register(commands.GlossaryHandler{})
 
 	m := initialModel(pty.Window.Width, pty.Window.Height, renderer, s.User(), teamID, teamName, sessionToken, sessionID, tokenLedger, seedBalance, paymentMonitor, gs, cmdReg)
 	return m, []tea.ProgramOption{tea.WithAltScreen()}
@@ -1230,115 +1233,11 @@ func (m *model) requirePayment() bool {
 
 
 
-func (m *model) handleAdmin(parts []string) {
-	if !m.isAdmin() {
-		m.addLog("err", "Admin access denied", "bad")
-		return
-	}
 
-	type backupBundle struct {
-		Teams     json.RawMessage `json:"teams"`
-		Sessions  json.RawMessage `json:"sessions"`
-		Wallets   json.RawMessage `json:"wallets"`
-		Ledger    json.RawMessage `json:"ledger"`
-		Timestamp time.Time       `json:"timestamp"`
-	}
 
-	if len(parts) < 2 {
-		m.addLog("err", "Usage: admin <backup|restore> --file <path>", "bad")
-		return
-	}
-	file := getFlag(parts, "--file")
-	if file == "" {
-		file = "state_backup.json"
-	}
-	sanitizedPath, err := sanitizeBackupPath(file)
-	if err != nil {
-		m.addLog("err", err.Error(), "bad")
-		return
-	}
-	file = sanitizedPath
 
-	switch parts[1] {
-	case "backup":
-		bundle := backupBundle{Timestamp: time.Now()}
-		if data, err := os.ReadFile(teamsFile); err == nil {
-			bundle.Teams = data
-		}
-		if data, err := os.ReadFile(sessionsFile); err == nil {
-			bundle.Sessions = data
-		}
-		if data, err := os.ReadFile(walletsFile); err == nil {
-			bundle.Wallets = data
-		}
-		if data, err := os.ReadFile(ledgerFile); err == nil {
-			bundle.Ledger = data
-		}
 
-		raw, err := json.MarshalIndent(bundle, "", "  ")
-		if err != nil {
-			m.addLog("err", fmt.Sprintf("Backup failed: %v", err), "bad")
-			return
-		}
-		if err := os.WriteFile(file, raw, 0600); err != nil {
-			m.addLog("err", fmt.Sprintf("Backup write failed: %v", err), "bad")
-			return
-		}
-		m.addLog("ok", fmt.Sprintf("Backup saved to %s", file), "ok")
-	case "restore":
-		raw, err := os.ReadFile(file)
-		if err != nil {
-			m.addLog("err", fmt.Sprintf("Restore failed: %v", err), "bad")
-			return
-		}
-		var bundle backupBundle
-		if err := json.Unmarshal(raw, &bundle); err != nil {
-			m.addLog("err", fmt.Sprintf("Invalid backup: %v", err), "bad")
-			return
-		}
-		_ = os.WriteFile(teamsFile, bundle.Teams, 0600)
-		_ = os.WriteFile(sessionsFile, bundle.Sessions, 0600)
-		_ = os.WriteFile(walletsFile, bundle.Wallets, 0600)
-		_ = os.WriteFile(ledgerFile, bundle.Ledger, 0600)
-		_ = teamRegistry.Load()
-		_ = sessionManager.Load()
-		_ = walletRegistry.Load()
-		_ = tokenLedger.Load()
-		m.addLog("ok", fmt.Sprintf("Restore complete from %s", file), "ok")
-	default:
-		m.addLog("err", "Unknown admin subcommand. Use: backup | restore", "bad")
-	}
-}
 
-func (m *model) isAdmin() bool {
-	if m.teamID == "" {
-		return false
-	}
-	for _, id := range strings.Split(os.Getenv("ADMIN_TEAM_IDS"), ",") {
-		if strings.TrimSpace(id) == m.teamID {
-			return true
-		}
-	}
-	return false
-}
-
-func sanitizeBackupPath(file string) (string, error) {
-	backupDir := os.Getenv("BACKUP_DIR")
-	if backupDir == "" {
-		backupDir = "./backups"
-	}
-
-	clean := filepath.Clean(file)
-	if filepath.IsAbs(clean) || strings.Contains(clean, "..") {
-		return "", fmt.Errorf("invalid backup path: use a filename only")
-	}
-
-	if err := os.MkdirAll(backupDir, 0o700); err != nil {
-		return "", fmt.Errorf("failed to prepare backup directory: %w", err)
-	}
-
-	return filepath.Join(backupDir, clean), nil
-}
 
 func (m *model) settleEpoch(reason string) {
 	if settler == nil {
@@ -1427,106 +1326,9 @@ func outcomeShare(protos []scoring.ProtocolState, name string) float64 {
 	return 0
 }
 
-func (m *model) handleTeam(parts []string) {
-	if len(parts) < 2 {
-		m.addLog("err", "Usage: team <info|add-key|list-keys>", "bad")
-		return
-	}
 
-	switch parts[1] {
-	case "info":
-		team, err := teamRegistry.GetByID(m.teamID)
-		if err != nil {
-			m.addLog("err", fmt.Sprintf("Failed to get team info: %v", err), "bad")
-			return
-		}
-		m.addLog("sys", fmt.Sprintf("Team ID: %s", team.ID), "ok")
-		m.addLog("sys", fmt.Sprintf("Team Name: %s", team.Name), "ok")
-		m.addLog("sys", fmt.Sprintf("Email: %s", team.Email), "ok")
-		m.addLog("sys", fmt.Sprintf("Status: %s", team.Status), "ok")
-		m.addLog("sys", fmt.Sprintf("Created: %s", team.CreatedAt.Format("2006-01-02 15:04:05")), "ok")
-		m.addLog("sys", fmt.Sprintf("SSH Keys: %d registered", len(team.SSHPublicKeys)), "ok")
 
-	case "list-keys":
-		team, err := teamRegistry.GetByID(m.teamID)
-		if err != nil {
-			m.addLog("err", fmt.Sprintf("Failed to get team info: %v", err), "bad")
-			return
-		}
-		m.addLog("sys", fmt.Sprintf("Registered SSH keys for %s:", team.Name), "ok")
-		for i, key := range team.SSHPublicKeys {
-			// Show first 50 chars of key
-			preview := key
-			if len(key) > 50 {
-				preview = key[:50] + "..."
-			}
-			m.addLog("sys", fmt.Sprintf("%d. %s", i+1, preview), "muted")
-		}
 
-	case "add-key":
-		if len(parts) < 3 {
-			m.addLog("err", "Usage: team add-key <ssh_public_key>", "bad")
-			m.addLog("sys", "Example: team add-key ssh-ed25519 AAAAC3Nza...", "muted")
-			return
-		}
-		// Join remaining parts as the key (in case it has spaces)
-		newKey := strings.Join(parts[2:], " ")
-
-		if err := teamRegistry.AddSSHKey(m.teamID, newKey); err != nil {
-			m.addLog("err", fmt.Sprintf("Failed to add SSH key: %v", err), "bad")
-			return
-		}
-		m.addLog("ok", "SSH key added successfully", "ok")
-
-	default:
-		m.addLog("err", fmt.Sprintf("Unknown team subcommand: %s", parts[1]), "bad")
-		m.addLog("sys", "Available: team info, team list-keys, team add-key <key>", "muted")
-	}
-}
-
-func (m *model) handleGlossary(parts []string) {
-	// List all terms
-	if len(parts) == 1 {
-		names := make([]string, 0, len(glossary.Glossary))
-		for name := range glossary.Glossary {
-			names = append(names, name)
-		}
-		sort.Strings(names)
-		for _, name := range names {
-			t := glossary.Glossary[name]
-			m.addLog("info", fmt.Sprintf("%s: %s", t.Name, t.Plain), "ok")
-		}
-		return
-	}
-
-	if len(parts) >= 3 && parts[1] == "search" {
-		query := strings.ToLower(strings.Join(parts[2:], " "))
-		for _, t := range glossary.Glossary {
-			if strings.Contains(strings.ToLower(t.Name), query) || strings.Contains(strings.ToLower(t.Plain), query) || strings.Contains(strings.ToLower(t.Analogy), query) {
-				m.addLog("info", fmt.Sprintf("%s: %s", t.Name, t.Plain), "ok")
-			}
-		}
-		return
-	}
-
-	termName := strings.ToLower(parts[1])
-	if t, ok := glossary.Glossary[termName]; ok {
-		m.addLog("info", fmt.Sprintf("=== %s ===", t.Name), "ok")
-		m.addLog("info", t.Plain, "ok")
-		if t.Analogy != "" {
-			m.addLog("info", "Analogy: "+t.Analogy, "muted")
-		}
-		if t.Technical != "" {
-			m.addLog("info", "Technical: "+t.Technical, "muted")
-		}
-		for _, ex := range t.Examples {
-			m.addLog("info", "• "+ex, "muted")
-		}
-		return
-	}
-
-	m.addLog("err", fmt.Sprintf("Term not found: %s", parts[1]), "bad")
-}
 
 
 
