@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"math"
+	"sort"
 	"strings"
 
 	"luckhack-ssh/pkg/storage"
@@ -42,6 +43,7 @@ func (s *GameState) Snapshot() Snapshot {
 	for _, p := range s.protocols {
 		list = append(list, *p)
 	}
+	sort.Slice(list, func(i, j int) bool { return list[i].Config.Name < list[j].Config.Name })
 	return Snapshot{
 		Epoch:     s.epoch,
 		Protocols: list,
@@ -86,24 +88,6 @@ func (s *GameState) ExecuteAction(protocol, action string, amount int) (int, err
 	return int(float64(p.Config.Pool) * (increment / 100.0)), nil
 }
 
-// Hydrate replays past protocol actions for a team to rebuild state.
-// It is best-effort: if repo is nil or returns an error, hydration is skipped.
-func (s *GameState) Hydrate(ctx context.Context, repo storage.ProtocolActionRepository, epoch int, teamID string) {
-	if repo == nil || teamID == "" {
-		return
-	}
-	acts, err := repo.ListByEpoch(ctx, epoch, 500)
-	if err != nil {
-		return
-	}
-	for _, act := range acts {
-		if act.TeamID != teamID {
-			continue
-		}
-		_, _ = s.ExecuteAction(act.Protocol, act.Kind, act.Amount)
-	}
-}
-
 func (s *GameState) protocol(name string) *ProtocolState {
 	return s.protocols[strings.ToLower(name)]
 }
@@ -116,4 +100,34 @@ func clampPercent(v float64) float64 {
 		return 100
 	}
 	return v
+}
+
+// HydrateActions replays protocol actions up to and including uptoEpoch for the team.
+// Best-effort: skips on nil repo or errors. Resets protocol state before replay.
+func (s *GameState) HydrateActions(ctx context.Context, repo storage.ProtocolActionRepository, teamID string, uptoEpoch int) {
+	if repo == nil || teamID == "" || uptoEpoch <= 0 {
+		return
+	}
+
+	// Reset protocol state and cost before replay
+	protos := make(map[string]*ProtocolState)
+	for _, p := range s.cfg.Protocols {
+		protos[strings.ToLower(p.Name)] = &ProtocolState{Config: p, Share: 0, Actions: 0}
+	}
+	s.protocols = protos
+	s.cost = 0
+
+	// Replay actions epoch by epoch
+	for e := 1; e <= uptoEpoch; e++ {
+		acts, err := repo.ListByEpoch(ctx, e, 1000)
+		if err != nil {
+			continue
+		}
+		for _, act := range acts {
+			if act.TeamID != teamID {
+				continue
+			}
+			_, _ = s.ExecuteAction(act.Protocol, act.Kind, act.Amount)
+		}
+	}
 }

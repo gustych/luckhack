@@ -429,7 +429,7 @@ func teaHandler(s ssh.Session) (tea.Model, []tea.ProgramOption) {
 		if pgStore != nil {
 			actRepo = pgStore.ProtocolActions()
 		}
-		gs.Hydrate(context.Background(), actRepo, epochNum, teamID)
+		gs.HydrateActions(context.Background(), actRepo, teamID, epochNum)
 	}
 
 	cmdReg := commands.NewRegistry()
