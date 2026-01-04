@@ -8,9 +8,11 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"strconv"
 	"syscall"
 	"time"
 
+	"luckhack-ssh/pkg/bounty"
 	"luckhack-ssh/pkg/ledger"
 	"luckhack-ssh/pkg/payments"
 	"luckhack-ssh/pkg/scoring"
@@ -57,6 +59,7 @@ var (
 	securityLogger  *validation.SecurityLogger
 	tokenLedger     *ledger.Registry
 	paymentMonitor  *payments.Monitor
+	bountyManager   *bounty.Manager
 )
 
 func main() {
@@ -103,6 +106,13 @@ func main() {
 	rateLimiter = validation.NewCommandRateLimiter()
 	securityLogger = validation.NewSecurityLogger("security.log")
 	log.Info("Validation and rate limiting initialized")
+
+	// Initialize bounty manager with sample bounties
+	bountyManager = bounty.NewManager()
+	_ = bountyManager.AddBounty(bounty.Bounty{ID: "calibration", Title: "Calibration (epoch=3)", RewardMT: 250, Metric: "calibration"})
+	_ = bountyManager.AddBounty(bounty.Bounty{ID: "discovery", Title: "Discovery(HopGate_snapshot)", RewardMT: 200, Metric: "discovery"})
+	_ = bountyManager.AddBounty(bounty.Bounty{ID: "efficiency", Title: "Efficiency(Δscore/Δcost)", RewardMT: 150, Metric: "efficiency"})
+	log.Info("Bounty manager initialized", "open", len(bountyManager.ListOpen()))
 
 	s, err := wish.NewServer(
 		wish.WithAddress(net.JoinHostPort(host, port)),
@@ -325,6 +335,11 @@ var commandRegistry = []commandDef{
 		name:        "duels",
 		subcommands: []string{"queue"},
 		flags:       []string{"--entry"},
+	},
+	{
+		name:        "bounties",
+		subcommands: []string{"list", "submit"},
+		flags:       []string{"--id", "--score", "--payload"},
 	},
 	{
 		name: "settle",
@@ -831,6 +846,8 @@ func (m *model) executeCommand(cmd string) {
 		m.handleAct(parts)
 	case "duels":
 		m.handleDuels(parts)
+	case "bounties":
+		m.handleBounties(parts)
 	case "settle":
 		m.handleSettle()
 	case "team":
@@ -1173,6 +1190,72 @@ func (m *model) handleDuels(parts []string) {
 
 	m.cost += 0.001
 	m.addLog("ok", fmt.Sprintf("Queued for duel with %d MT entry. Matchmaking...", entry), "ok")
+}
+
+func (m *model) handleBounties(parts []string) {
+	if bountyManager == nil {
+		m.addLog("err", "Bounty manager unavailable", "bad")
+		return
+	}
+
+	if len(parts) == 1 || parts[1] == "list" {
+		open := bountyManager.ListOpen()
+		if len(open) == 0 {
+			m.addLog("sys", "No open bounties", "muted")
+			return
+		}
+		for _, b := range open {
+			m.addLog("sys", fmt.Sprintf("%s — %s (reward=%d MT, metric=%s)", b.ID, b.Title, b.RewardMT, b.Metric), "ok")
+		}
+		return
+	}
+
+	if parts[1] == "submit" {
+		if !m.requirePayment() {
+			return
+		}
+		id := getFlag(parts, "--id")
+		scoreStr := getFlag(parts, "--score")
+		payload := getFlag(parts, "--payload")
+		if id == "" || scoreStr == "" {
+			m.addLog("err", "Usage: bounties submit --id <bounty_id> --score <float> [--payload <data>]", "bad")
+			return
+		}
+		scoreVal, err := strconv.ParseFloat(scoreStr, 64)
+		if err != nil {
+			m.addLog("err", fmt.Sprintf("Invalid score: %v", err), "bad")
+			return
+		}
+		sub, err := bountyManager.Submit(id, m.teamID, payload, scoreVal)
+		if err != nil {
+			m.addLog("err", fmt.Sprintf("Submit failed: %v", err), "bad")
+			return
+		}
+
+		if sub.Verified {
+			// pay out reward MT
+			for _, b := range bountyManager.ListOpen() {
+				if b.ID == id {
+					if m.ledger != nil {
+						if _, err := m.ledger.Credit(m.teamID, ledger.TokenMT, b.RewardMT, "bounty", id); err != nil {
+							m.addLog("err", fmt.Sprintf("Ledger error: %v", err), "bad")
+						} else {
+							m.refreshBalances()
+						}
+					} else {
+						m.mt += b.RewardMT
+					}
+					break
+				}
+			}
+			m.addLog("ok", fmt.Sprintf("Bounty submitted (%s) score=%.3f verified. Reward pending.", id, sub.Score), "ok")
+		} else {
+			m.addLog("warn", fmt.Sprintf("Bounty submitted (%s) score=%.3f not verified", id, sub.Score), "warn")
+		}
+		return
+	}
+
+	m.addLog("err", "Unknown bounties subcommand. Use: bounties list | bounties submit", "bad")
 }
 
 func (m *model) handleSettle() {
@@ -2008,6 +2091,7 @@ func (m model) renderHelp(header, muted lipgloss.Style) string {
 	lines = append(lines, muted.Render("  market bid --item <name> --bid <int>"))
 	lines = append(lines, muted.Render("  act --protocol <name> --action <type> --amount <int>"))
 	lines = append(lines, muted.Render("  duels queue --entry <int>"))
+	lines = append(lines, muted.Render("  bounties list | bounties submit --id <bounty_id> --score <float> [--payload <data>]"))
 	lines = append(lines, muted.Render("  team info  |  team list-keys  |  team add-key <key>"))
 	lines = append(lines, muted.Render("  session info  |  session list  |  session logout  |  session extend"))
 	lines = append(lines, muted.Render("  wallet info  |  wallet bind <address>  |  wallet verify  |  wallet history"))
