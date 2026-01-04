@@ -2170,6 +2170,28 @@ func (m model) View() string {
 	secs := m.countdown % 60
 	countdownStr := fmt.Sprintf("%02d:%02d", mins, secs)
 
+	// Animated spinner for phase countdown
+	frames := []string{"◐", "◓", "◑", "◒"}
+	frame := frames[int(time.Now().Unix())%len(frames)]
+
+	var countdownStyle lipgloss.Style
+	switch {
+	case m.countdown <= 30:
+		// Blink red in final 30s
+		if time.Now().Unix()%2 == 0 {
+			countdownStyle = lipgloss.NewStyle().Foreground(colorBad).Bold(true)
+		} else {
+			countdownStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("#8b1e2d"))
+		}
+	case m.countdown <= 120:
+		countdownStyle = lipgloss.NewStyle().Foreground(colorWarn)
+	default:
+		countdownStyle = lipgloss.NewStyle().Foreground(colorAccent)
+	}
+
+	// Phase badge
+	phaseBadge := chipStyle.Render(chipLabelStyle.Render(frame+" "+strings.ToUpper(m.phase)) + "=" + countdownStyle.Render(countdownStr))
+
 	// Header
 	header := lipgloss.JoinHorizontal(lipgloss.Center,
 		titleStyle.Render("■ LuckHack"),
@@ -2182,7 +2204,7 @@ func (m model) View() string {
 
 	// Status chips
 	chips := lipgloss.JoinHorizontal(lipgloss.Center,
-		chipStyle.Render(chipLabelStyle.Render("t")+"="+chipValueStyle.Render(countdownStr)),
+		phaseBadge,
 		chipStyle.Render(chipLabelStyle.Render("AT")+"="+fmt.Sprintf("%d", m.at)),
 		chipStyle.Render(chipLabelStyle.Render("MT")+"="+fmt.Sprintf("%d", m.mt)),
 		chipStyle.Render(chipLabelStyle.Render("GAS")+"="+fmt.Sprintf("%.3f", m.gas)),
@@ -2205,6 +2227,7 @@ func (m model) View() string {
 		{"d", "duels", viewDuels},
 		{"l", "leaderboard", viewLeaderboard},
 		{"g", "logs", viewLogs},
+		{"o", "onboarding", viewHelp},
 		{"?", "help", viewHelp},
 	}
 
@@ -2485,7 +2508,7 @@ func (m model) renderHelp(header, muted lipgloss.Style) string {
 	lines = append(lines, "")
 	lines = append(lines, "NAVIGATION (press Esc first to enter nav mode)")
 	lines = append(lines, muted.Render("  [a] arena   [f] forecast   [m] market   [b] bounties"))
-	lines = append(lines, muted.Render("  [d] duels   [l] leaderboard   [g] logs   [?] help"))
+	lines = append(lines, muted.Render("  [d] duels   [l] leaderboard   [g] logs   [o] onboarding   [?] help"))
 	lines = append(lines, muted.Render("  [:] command input   [q] quit"))
 	lines = append(lines, "")
 	lines = append(lines, "AUTOCOMPLETE (in command input mode)")
