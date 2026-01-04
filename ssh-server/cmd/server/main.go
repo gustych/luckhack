@@ -121,6 +121,25 @@ func main() {
 	duelQueue = duel.NewQueue(1)
 	log.Info("Duel queue initialized", "max_per_team", 1)
 
+	// Auto-confirm pending payments in demo/stub mode
+	go func() {
+		t := time.NewTicker(30 * time.Second)
+		defer t.Stop()
+		for range t.C {
+			if paymentMonitor == nil {
+				continue
+			}
+			pending := walletRegistry.ListPendingPayments()
+			for _, binding := range pending {
+				if _, ok := paymentMonitor.QuoteFor(binding.TeamID); ok && !paymentMonitor.IsConfirmed(binding.TeamID) {
+					paymentMonitor.Confirm(binding.TeamID)
+					_ = walletRegistry.VerifyPayment(binding.TeamID, "stub-monitor", wallets.PaymentCrypto)
+					log.Info("Stub payment confirmed", "team_id", binding.TeamID)
+				}
+			}
+		}
+	}()
+
 	s, err := wish.NewServer(
 		wish.WithAddress(net.JoinHostPort(host, port)),
 		wish.WithHostKeyPath(".ssh/id_ed25519"),
