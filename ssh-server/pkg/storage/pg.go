@@ -73,6 +73,11 @@ func (s *PgStore) ProtocolActions() ProtocolActionRepository   { return s.action
 func (s *PgStore) Leaderboard() LeaderboardRepository          { return s.board }
 func (s *PgStore) Close() error                                { return s.db.Close() }
 
+// Exec executes a raw query (maintenance use only).
+func (s *PgStore) Exec(ctx context.Context, query string, args ...interface{}) (sql.Result, error) {
+	return s.db.ExecContext(ctx, query, args...)
+}
+
 func fingerprintKey(key string) string {
 	sum := sha256.Sum256([]byte(key))
 	return fmt.Sprintf("%x", sum[:])
