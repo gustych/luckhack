@@ -833,3 +833,64 @@ func (r *pgActionRepo) ListByEpoch(ctx context.Context, epoch int, limit int) ([
 	}
 	return acts, rows.Err()
 }
+
+// --- Leaderboard Repository ---
+
+// --- Leaderboard Repository ---
+
+type pgLeaderboardRepo struct {
+	db *sql.DB
+}
+
+func (r *pgLeaderboardRepo) Append(ctx context.Context, row *LeaderboardRow) error {
+	_, err := r.db.ExecContext(ctx,
+		`INSERT INTO leaderboard (team_id, team_name, combined_score, forecast_score, game_score, cost, risk, rank, epoch, created_at)
+		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+		row.TeamID, row.TeamName, row.CombinedScore, row.ForecastScore, row.GameScore, row.Cost, row.Risk, row.Rank, row.Epoch, row.CreatedAt)
+	return err
+}
+
+func (r *pgLeaderboardRepo) Top(ctx context.Context, limit int) ([]*LeaderboardRow, error) {
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT team_id, team_name, combined_score, forecast_score, game_score, cost, risk, rank, epoch, created_at
+		 FROM leaderboard
+		 ORDER BY epoch DESC, rank ASC
+		 LIMIT $1`, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []*LeaderboardRow
+	for rows.Next() {
+		rw := &LeaderboardRow{}
+		if err := rows.Scan(&rw.TeamID, &rw.TeamName, &rw.CombinedScore, &rw.ForecastScore, &rw.GameScore, &rw.Cost, &rw.Risk, &rw.Rank, &rw.Epoch, &rw.CreatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, rw)
+	}
+	return out, rows.Err()
+}
+
+func (r *pgLeaderboardRepo) LatestByTeam(ctx context.Context, teamID string, limit int) ([]*LeaderboardRow, error) {
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT team_id, team_name, combined_score, forecast_score, game_score, cost, risk, rank, epoch, created_at
+		 FROM leaderboard
+		 WHERE team_id = $1
+		 ORDER BY epoch DESC
+		 LIMIT $2`, teamID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []*LeaderboardRow
+	for rows.Next() {
+		rw := &LeaderboardRow{}
+		if err := rows.Scan(&rw.TeamID, &rw.TeamName, &rw.CombinedScore, &rw.ForecastScore, &rw.GameScore, &rw.Cost, &rw.Risk, &rw.Rank, &rw.Epoch, &rw.CreatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, rw)
+	}
+	return out, rows.Err()
+}

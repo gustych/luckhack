@@ -154,4 +154,20 @@ CREATE TABLE IF NOT EXISTS leaderboard (
 CREATE INDEX IF NOT EXISTS idx_leaderboard_epoch_rank ON leaderboard(epoch, rank);
 CREATE INDEX IF NOT EXISTS idx_leaderboard_team ON leaderboard(team_id, created_at DESC);
 
+CREATE TABLE IF NOT EXISTS leaderboard (
+    id              SERIAL PRIMARY KEY,
+    team_id         TEXT NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+    team_name       TEXT,
+    combined_score  INT NOT NULL,
+    forecast_score  INT NOT NULL,
+    game_score      INT NOT NULL,
+    cost            NUMERIC NOT NULL,
+    risk            NUMERIC NOT NULL,
+    rank            INT NOT NULL,
+    epoch           INT NOT NULL,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_leaderboard_epoch_rank ON leaderboard(epoch, rank);
+CREATE INDEX IF NOT EXISTS idx_leaderboard_team ON leaderboard(team_id, created_at DESC);
+
 COMMIT;

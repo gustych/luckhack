@@ -17,12 +17,14 @@ type Settler struct {
 	outcomes storage.ProtocolOutcomeRepository
 	actions  storage.ProtocolActionRepository
 	ledger   *ledger.Registry
+	board    storage.LeaderboardRepository
 	scorer   *scoring.Engine
 }
 
 // TeamState represents the minimal inputs required to score a team.
 type TeamState struct {
 	TeamID    string
+	TeamName  string
 	Protocols []scoring.ProtocolState
 	Cost      float64
 	MT        int
@@ -36,8 +38,8 @@ type ActionAudit struct {
 }
 
 // NewSettler creates a Settler.
-func NewSettler(outcomes storage.ProtocolOutcomeRepository, actions storage.ProtocolActionRepository, led *ledger.Registry, scorer *scoring.Engine) *Settler {
-	return &Settler{outcomes: outcomes, actions: actions, ledger: led, scorer: scorer}
+func NewSettler(outcomes storage.ProtocolOutcomeRepository, actions storage.ProtocolActionRepository, board storage.LeaderboardRepository, led *ledger.Registry, scorer *scoring.Engine) *Settler {
+	return &Settler{outcomes: outcomes, actions: actions, board: board, ledger: led, scorer: scorer}
 }
 
 // Settle scores all teams, records protocol outcomes, and credits ledger.
@@ -47,6 +49,7 @@ func (s *Settler) Settle(ctx context.Context, epoch int, protocolOutcomes map[st
 	for _, t := range teams {
 		res := s.scorer.Score(scoring.Input{
 			TeamID:    t.TeamID,
+			TeamName:  t.TeamName,
 			Protocols: t.Protocols,
 			Outcomes:  protocolOutcomes,
 			Cost:      t.Cost,
@@ -99,6 +102,24 @@ func (s *Settler) Settle(ctx context.Context, epoch int, protocolOutcomes map[st
 			if prize > 0 {
 				_, _ = s.ledger.Credit(res.TeamID, ledger.TokenMT, prize, fmt.Sprintf("epoch_%d_prize", epoch), "settle")
 			}
+		}
+	}
+
+	// 6) Record leaderboard entries if repository is available.
+	if s.board != nil {
+		for _, res := range results {
+			_ = s.board.Append(ctx, &storage.LeaderboardRow{
+				TeamID:        res.TeamID,
+				TeamName:      res.TeamName,
+				CombinedScore: res.Combined,
+				ForecastScore: res.Card.ForecastScore,
+				GameScore:     res.Card.GameScore,
+				Cost:          res.Card.Cost,
+				Risk:          res.Card.RiskPenalty,
+				Rank:          res.Rank,
+				Epoch:         epoch,
+				CreatedAt:     time.Now(),
+			})
 		}
 	}
 

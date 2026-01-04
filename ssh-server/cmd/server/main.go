@@ -225,6 +225,12 @@ func main() {
 			}
 			return nil
 		}(),
+		func() storage.LeaderboardRepository {
+			if pgStore != nil {
+				return pgStore.Leaderboard()
+			}
+			return nil
+		}(),
 		tokenLedger,
 		&scoring.Engine{},
 	)
@@ -1618,6 +1624,7 @@ func (m *model) settleEpoch(reason string) {
 
 	teamState := epoch.TeamState{
 		TeamID:    m.teamID,
+		TeamName:  m.teamName,
 		Protocols: protos,
 		Cost:      m.cost,
 		MT:        m.mt,

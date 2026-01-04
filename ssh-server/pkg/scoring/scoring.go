@@ -14,6 +14,7 @@ type Card struct {
 // Result captures scoring output with ranking metadata.
 type Result struct {
 	TeamID   string
+	TeamName string
 	Card     Card
 	Combined int
 	Rank     int
@@ -77,6 +78,7 @@ type Engine struct{}
 // Score computes the result for a team given input state.
 type Input struct {
 	TeamID    string
+	TeamName  string
 	Protocols []ProtocolState
 	Outcomes  map[string]float64
 	Cost      float64
@@ -87,6 +89,7 @@ func (e *Engine) Score(in Input) Result {
 	card := Calculate(in.Protocols, in.Outcomes, in.Cost, in.MT)
 	return Result{
 		TeamID:   in.TeamID,
+		TeamName: in.TeamName,
 		Card:     card,
 		Combined: Combined(card),
 	}

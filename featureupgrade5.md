@@ -246,7 +246,7 @@ if err := m.saveUnlocked(); err != nil {
 ## Phase 1: Game Engine Completion (BLOCKING)
 
 ### 1.1 Epoch Settlement Logic (CRITICAL)
-**Status:** IN PROGRESS — Global epoch/phase manager added; UI now follows manager-driven phases. Settlement still needs leaderboard/ledger integration.
+**Status:** PROGRESSING — Global epoch/phase manager live; settlement now uses the new `epoch.Settler` to score, persist outcomes/actions (when DB enabled), award MT via ledger, and append leaderboard rows.
 
 **Problem:** No epoch/phase management exists. The scoring engine is complete but has nothing to trigger it.
 

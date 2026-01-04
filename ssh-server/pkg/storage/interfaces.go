@@ -238,5 +238,6 @@ type Store interface {
 	Duels() DuelRepository
 	ProtocolOutcomes() ProtocolOutcomeRepository
 	ProtocolActions() ProtocolActionRepository
+	Leaderboard() LeaderboardRepository
 	Close() error
 }
