@@ -43,7 +43,6 @@ const (
 	sessionsFile = "sessions.json"
 	walletsFile  = "wallets.json"
 	ledgerFile   = "ledger.json"
-	dbURL        = ""
 )
 
 type persistenceConfig struct {

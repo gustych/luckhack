@@ -1,6 +1,7 @@
 package teams
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -10,6 +11,8 @@ import (
 	"os"
 	"sync"
 	"time"
+
+	"luckhack-ssh/pkg/storage"
 
 	"github.com/charmbracelet/ssh"
 	xssh "golang.org/x/crypto/ssh"
@@ -39,6 +42,7 @@ type Registry struct {
 	teams    map[string]*Team      // ID -> Team
 	keyIndex map[string]string     // SSH key fingerprint -> Team ID
 	filepath string
+	store    storage.TeamRepository
 }
 
 // NewRegistry creates a new team registry with the given file path
@@ -47,6 +51,12 @@ func NewRegistry(filepath string) (*Registry, error) {
 		teams:    make(map[string]*Team),
 		keyIndex: make(map[string]string),
 		filepath: filepath,
+		store:    nil,
+	}
+
+	// If filepath is empty, registry will rely on store only.
+	if filepath == "" {
+		return r, nil
 	}
 
 	// Try to load existing teams
@@ -61,6 +71,10 @@ func NewRegistry(filepath string) (*Registry, error) {
 func (r *Registry) Load() error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+
+	if r.filepath == "" || r.store != nil {
+		return nil
+	}
 
 	data, err := os.ReadFile(r.filepath)
 	if err != nil {
@@ -92,6 +106,10 @@ func (r *Registry) Save() error {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 
+	if r.filepath == "" || r.store != nil {
+		return nil
+	}
+
 	teams := make([]*Team, 0, len(r.teams))
 	for _, team := range r.teams {
 		teams = append(teams, team)
@@ -113,6 +131,34 @@ func (r *Registry) Save() error {
 func (r *Registry) Register(name, email, sshPublicKey string) (*Team, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+
+	if r.store != nil {
+		fp := hashKey(sshPublicKey)
+		// Validate inputs
+		if name == "" {
+			return nil, ErrEmptyTeamName
+		}
+		if _, err := mail.ParseAddress(email); err != nil {
+			return nil, ErrInvalidEmail
+		}
+		id, err := generateID()
+		if err != nil {
+			return nil, fmt.Errorf("failed to generate team ID: %w", err)
+		}
+		now := time.Now()
+		team := &Team{
+			ID:            id,
+			Name:          name,
+			Email:         email,
+			SSHPublicKeys: []string{sshPublicKey},
+			CreatedAt:     now,
+			Status:        "active",
+		}
+		if err := r.store.Create(context.Background(), toStorageTeam(team, fp)); err != nil {
+			return nil, err
+		}
+		return team, nil
+	}
 
 	// Validate inputs
 	if name == "" {
@@ -175,6 +221,14 @@ func (r *Registry) GetBySSHKey(publicKey ssh.PublicKey) (*Team, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 
+	if r.store != nil {
+		fp := hashKey(string(xssh.MarshalAuthorizedKey(publicKey)))
+		team, err := r.store.GetBySSHKeyFingerprint(context.Background(), fp)
+		if err == nil {
+			return team, nil
+		}
+	}
+
 	// Get the key in authorized_keys format
 	keyStr := string(xssh.MarshalAuthorizedKey(publicKey))
 	keyFingerprint := hashKey(keyStr)
@@ -196,6 +250,11 @@ func (r *Registry) GetBySSHKey(publicKey ssh.PublicKey) (*Team, error) {
 func (r *Registry) AddSSHKey(teamID, sshPublicKey string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+
+	if r.store != nil {
+		fp := hashKey(sshPublicKey)
+		return r.store.AddSSHKey(context.Background(), teamID, sshPublicKey, fp)
+	}
 
 	team, exists := r.teams[teamID]
 	if !exists {
@@ -225,6 +284,18 @@ func (r *Registry) AddSSHKey(teamID, sshPublicKey string) error {
 func (r *Registry) ListTeams() []*Team {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
+
+	if r.store != nil {
+		list, err := r.store.List(context.Background())
+		if err != nil {
+			return []*Team{}
+		}
+		var teams []*Team
+		for _, t := range list {
+			teams = append(teams, fromStorageTeam(t))
+		}
+		return teams
+	}
 
 	teams := make([]*Team, 0, len(r.teams))
 	for _, team := range r.teams {
