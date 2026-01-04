@@ -46,7 +46,7 @@
       .app {
         height: 100%;
         display: grid;
-        grid-template-rows: auto 1fr auto;
+        grid-template-rows: auto 1fr;
       }
 
       .topbar {
@@ -247,7 +247,22 @@
 
       .side {
         display: grid;
-        grid-template-rows: auto 1fr;
+        grid-template-rows: auto auto 1fr;
+      }
+
+      .cmd-area {
+        padding: 12px;
+        border-bottom: 1px solid rgba(72, 255, 161, 0.14);
+      }
+
+      .cmd-row {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+
+      .cmd-row input {
+        flex: 1;
       }
 
       .side-head {
@@ -726,6 +741,23 @@
         </section>
 
         <aside class="panel side" aria-label="receipts and output">
+          <div class="cmd-area">
+            <div class="cmd-row">
+              <span class="prompt">:</span>
+              <input
+                id="cmd"
+                type="text"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="forecast submit ... | market bid ... | ai suggest"
+              />
+              <button class="action primary" id="run" type="button">run</button>
+            </div>
+            <div style="margin-top: 8px; display: flex; gap: 8px; align-items: center; justify-content: space-between;">
+              <span class="mode-pill" id="mode">mode=TUI</span>
+              <small class="muted2"><span class="kbd">:</span> focus • <span class="kbd">Esc</span> blur</small>
+            </div>
+          </div>
           <div class="side-head">
             <b>OUTPUT</b>
             <small><span class="kbd">Ctrl+P</span> prompt-only</small>
@@ -734,22 +766,6 @@
         </aside>
       </main>
 
-      <footer class="bottombar">
-        <div class="bottombar-inner">
-          <div class="prompt">:</div>
-          <input
-            id="cmd"
-            type="text"
-            autocomplete="off"
-            spellcheck="false"
-            placeholder='Try: forecast submit --protocol DriftSwap --ev 180 --sd 95 | market bid --item OracleQuerySlot --bid 18 | ai suggest "..."'
-          />
-          <div style="display: flex; gap: 10px; align-items: center">
-            <span class="mode-pill" id="mode">mode=TUI</span>
-            <button class="action primary" id="run" type="button">run</button>
-          </div>
-        </div>
-      </footer>
     </div>
 
     <script>
