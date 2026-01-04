@@ -131,6 +131,9 @@ type model struct {
 	inputMode    bool
 	cmdHistory   []string
 	historyIdx   int
+	suggestions  []string
+	suggestionIdx int
+	showSuggestions bool
 }
 
 type logEntry struct {
@@ -138,6 +141,163 @@ type logEntry struct {
 	source  string
 	message string
 	tone    string // "ok", "warn", "bad", "muted"
+}
+
+// Command definitions for autocomplete
+type commandDef struct {
+	name        string
+	subcommands []string
+	flags       []string
+	flagValues  map[string][]string
+}
+
+var commandRegistry = []commandDef{
+	{
+		name:        "forecast",
+		subcommands: []string{"submit"},
+		flags:       []string{"--protocol", "--ev", "--sd"},
+		flagValues: map[string][]string{
+			"--protocol": {"DriftSwap", "VaultLend", "HopGate", "MintPark"},
+		},
+	},
+	{
+		name:        "market",
+		subcommands: []string{"bid"},
+		flags:       []string{"--item", "--bid"},
+		flagValues: map[string][]string{
+			"--item": {"OracleQuerySlot", "HighSignalHint", "SmallReplay"},
+		},
+	},
+	{
+		name:  "act",
+		flags: []string{"--protocol", "--action", "--amount"},
+		flagValues: map[string][]string{
+			"--protocol": {"DriftSwap", "VaultLend", "HopGate", "MintPark"},
+			"--action":   {"swap", "lend", "bridge", "mint"},
+		},
+	},
+	{
+		name:        "duels",
+		subcommands: []string{"queue"},
+		flags:       []string{"--entry"},
+	},
+	{
+		name: "view",
+		flagValues: map[string][]string{
+			"": {"arena", "forecast", "market", "bounties", "duels", "leaderboard", "logs", "help"},
+		},
+	},
+	{name: "open"},
+	{name: "help"},
+	{name: "status"},
+	{name: "clear"},
+}
+
+// Autocomplete function
+func (m *model) getAutocomplete(input string) []string {
+	parts := strings.Fields(input)
+	if len(parts) == 0 {
+		// Show all commands
+		suggestions := make([]string, 0, len(commandRegistry))
+		for _, cmd := range commandRegistry {
+			suggestions = append(suggestions, cmd.name)
+		}
+		return suggestions
+	}
+
+	// Check if we're completing a partial command
+	if len(parts) == 1 && !strings.HasSuffix(input, " ") {
+		var matches []string
+		for _, cmd := range commandRegistry {
+			if strings.HasPrefix(cmd.name, parts[0]) {
+				matches = append(matches, cmd.name)
+			}
+		}
+		return matches
+	}
+
+	// Find the command
+	var cmdDef *commandDef
+	for i := range commandRegistry {
+		if commandRegistry[i].name == parts[0] {
+			cmdDef = &commandRegistry[i]
+			break
+		}
+	}
+
+	if cmdDef == nil {
+		return nil
+	}
+
+	// Get last token (what we're completing)
+	lastToken := ""
+	if len(parts) > 0 {
+		lastToken = parts[len(parts)-1]
+	}
+
+	// Check if we're completing after the main command
+	if len(parts) == 1 || (len(parts) == 2 && !strings.HasSuffix(input, " ")) {
+		// Offer subcommands
+		if len(cmdDef.subcommands) > 0 {
+			var matches []string
+			for _, sub := range cmdDef.subcommands {
+				if strings.HasPrefix(sub, lastToken) {
+					matches = append(matches, sub)
+				}
+			}
+			if len(matches) > 0 {
+				return matches
+			}
+		}
+		// Offer first argument values (like "view arena")
+		if vals, ok := cmdDef.flagValues[""]; ok {
+			var matches []string
+			for _, v := range vals {
+				if len(parts) == 2 && strings.HasPrefix(v, lastToken) {
+					matches = append(matches, v)
+				} else if len(parts) == 1 {
+					matches = append(matches, v)
+				}
+			}
+			if len(matches) > 0 {
+				return matches
+			}
+		}
+	}
+
+	// Check if last token is a flag
+	if strings.HasPrefix(lastToken, "--") {
+		var matches []string
+		for _, flag := range cmdDef.flags {
+			if strings.HasPrefix(flag, lastToken) {
+				matches = append(matches, flag)
+			}
+		}
+		return matches
+	}
+
+	// Check if we need to complete flag value
+	if len(parts) >= 2 {
+		prevToken := parts[len(parts)-2]
+		if strings.HasPrefix(prevToken, "--") {
+			if vals, ok := cmdDef.flagValues[prevToken]; ok {
+				var matches []string
+				for _, v := range vals {
+					if strings.HasPrefix(v, lastToken) || strings.HasSuffix(input, " ") {
+						matches = append(matches, v)
+					}
+				}
+				return matches
+			}
+		}
+	}
+
+	// Suggest flags if we have space after subcommand or command
+	if strings.HasSuffix(input, " ") {
+		return cmdDef.flags
+	}
+
+	return nil
 }
 
 type tickMsg time.Time
@@ -261,14 +421,93 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					m.historyIdx = len(m.cmdHistory)
 				}
 				m.input.SetValue("")
+				m.showSuggestions = false
+				return m, nil
+			case "tab":
+				currentInput := m.input.Value()
+				suggestions := m.getAutocomplete(currentInput)
+
+				if len(suggestions) == 0 {
+					return m, nil
+				}
+
+				if len(suggestions) == 1 {
+					// Single match, autocomplete it
+					parts := strings.Fields(currentInput)
+					if len(parts) == 0 {
+						m.input.SetValue(suggestions[0] + " ")
+					} else if !strings.HasSuffix(currentInput, " ") {
+						// Replace last token
+						parts[len(parts)-1] = suggestions[0]
+						m.input.SetValue(strings.Join(parts, " ") + " ")
+					} else {
+						// Append to current input
+						m.input.SetValue(currentInput + suggestions[0] + " ")
+					}
+					m.showSuggestions = false
+					m.input.SetCursor(len(m.input.Value()))
+				} else {
+					// Multiple matches, show them
+					m.suggestions = suggestions
+					m.suggestionIdx = 0
+					m.showSuggestions = true
+				}
+				return m, nil
+			case "ctrl+n", "ctrl+j":
+				// Navigate suggestions down
+				if m.showSuggestions && len(m.suggestions) > 0 {
+					m.suggestionIdx = (m.suggestionIdx + 1) % len(m.suggestions)
+					return m, nil
+				}
+			case "ctrl+p", "ctrl+k":
+				// Navigate suggestions up
+				if m.showSuggestions && len(m.suggestions) > 0 {
+					m.suggestionIdx = (m.suggestionIdx - 1 + len(m.suggestions)) % len(m.suggestions)
+					return m, nil
+				}
+			case "ctrl+y":
+				// Accept selected suggestion
+				if m.showSuggestions && len(m.suggestions) > 0 {
+					currentInput := m.input.Value()
+					parts := strings.Fields(currentInput)
+					selected := m.suggestions[m.suggestionIdx]
+
+					if len(parts) == 0 {
+						m.input.SetValue(selected + " ")
+					} else if !strings.HasSuffix(currentInput, " ") {
+						parts[len(parts)-1] = selected
+						m.input.SetValue(strings.Join(parts, " ") + " ")
+					} else {
+						m.input.SetValue(currentInput + selected + " ")
+					}
+					m.showSuggestions = false
+					m.input.SetCursor(len(m.input.Value()))
+				}
 				return m, nil
 			case "up":
+				if m.showSuggestions {
+					// Navigate suggestions when showing
+					if len(m.suggestions) > 0 {
+						m.suggestionIdx = (m.suggestionIdx - 1 + len(m.suggestions)) % len(m.suggestions)
+					}
+					return m, nil
+				}
+				// Command history
 				if len(m.cmdHistory) > 0 && m.historyIdx > 0 {
 					m.historyIdx--
 					m.input.SetValue(m.cmdHistory[m.historyIdx])
+					m.showSuggestions = false
 				}
 				return m, nil
 			case "down":
+				if m.showSuggestions {
+					// Navigate suggestions when showing
+					if len(m.suggestions) > 0 {
+						m.suggestionIdx = (m.suggestionIdx + 1) % len(m.suggestions)
+					}
+					return m, nil
+				}
+				// Command history
 				if m.historyIdx < len(m.cmdHistory)-1 {
 					m.historyIdx++
 					m.input.SetValue(m.cmdHistory[m.historyIdx])
@@ -276,11 +515,21 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					m.historyIdx = len(m.cmdHistory)
 					m.input.SetValue("")
 				}
+				m.showSuggestions = false
 				return m, nil
 			case "esc":
+				if m.showSuggestions {
+					m.showSuggestions = false
+					return m, nil
+				}
 				m.inputMode = false
 				m.input.Blur()
 				return m, nil
+			}
+
+			// Hide suggestions when typing
+			if msg.Type == tea.KeyRunes || msg.Type == tea.KeyBackspace || msg.Type == tea.KeyDelete {
+				m.showSuggestions = false
 			}
 
 			var cmd tea.Cmd
@@ -676,22 +925,50 @@ func (m model) View() string {
 	// Input bar
 	inputBar := inputBoxStyle.Width(m.width - 4).Render(m.input.View())
 
+	// Suggestions display
+	var suggestionsBar string
+	if m.showSuggestions && len(m.suggestions) > 0 {
+		suggestionStyle := lipgloss.NewStyle().Foreground(colorMuted).Background(lipgloss.Color("#0d1a12")).Padding(0, 1).MarginRight(1)
+		selectedStyle := lipgloss.NewStyle().Foreground(colorAccent).Background(lipgloss.Color("#0d2818")).Padding(0, 1).MarginRight(1).Bold(true)
+
+		var items []string
+		maxDisplay := 8
+		if len(m.suggestions) < maxDisplay {
+			maxDisplay = len(m.suggestions)
+		}
+
+		for i := 0; i < maxDisplay; i++ {
+			if i == m.suggestionIdx {
+				items = append(items, selectedStyle.Render(m.suggestions[i]))
+			} else {
+				items = append(items, suggestionStyle.Render(m.suggestions[i]))
+			}
+		}
+
+		hint := mutedStyle.Render(" [TAB: next] [↑↓: navigate] [Enter/Ctrl+Y: accept] [Esc: cancel]")
+		suggestionsBar = lipgloss.JoinHorizontal(lipgloss.Left, items...) + hint
+	}
+
 	// Mode indicator
 	modeStr := "NAV"
 	if m.inputMode {
 		modeStr = "CMD"
 	}
-	modeIndicator := mutedStyle.Render(fmt.Sprintf("[%s] Press ':' for commands, Esc for navigation, 'q' to quit", modeStr))
+	helpText := "[%s] Press ':' for commands, Esc for navigation, 'q' to quit"
+	if m.showSuggestions {
+		helpText = "[%s] TAB: autocomplete suggestions shown above"
+	}
+	modeIndicator := mutedStyle.Render(fmt.Sprintf(helpText, modeStr))
 
-	return lipgloss.JoinVertical(lipgloss.Left,
-		"",
-		topBar,
-		"",
-		middle,
-		"",
-		inputBar,
-		modeIndicator,
-	)
+	// Build final view
+	var parts []string
+	parts = append(parts, "", topBar, "", middle, "")
+	if suggestionsBar != "" {
+		parts = append(parts, suggestionsBar)
+	}
+	parts = append(parts, inputBar, modeIndicator)
+
+	return lipgloss.JoinVertical(lipgloss.Left, parts...)
 }
 
 func (m model) renderArena(header, muted, ok lipgloss.Style) string {
@@ -850,6 +1127,11 @@ func (m model) renderHelp(header, muted lipgloss.Style) string {
 	lines = append(lines, muted.Render("  [a] arena   [f] forecast   [m] market   [b] bounties"))
 	lines = append(lines, muted.Render("  [d] duels   [l] leaderboard   [g] logs   [?] help"))
 	lines = append(lines, muted.Render("  [:] command input   [q] quit"))
+	lines = append(lines, "")
+	lines = append(lines, "AUTOCOMPLETE (in command input mode)")
+	lines = append(lines, muted.Render("  [TAB] autocomplete commands, flags, and values"))
+	lines = append(lines, muted.Render("  [↑↓] navigate suggestions   [Enter/Ctrl+Y] accept suggestion"))
+	lines = append(lines, muted.Render("  [Esc] cancel suggestions"))
 	lines = append(lines, "")
 	lines = append(lines, "COMMANDS (type in input bar)")
 	lines = append(lines, muted.Render("  forecast submit --protocol <name> --ev <int> --sd <int>"))
