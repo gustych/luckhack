@@ -75,6 +75,8 @@ var (
 	bountyManager  *bounty.Manager
 	duelQueue      *duel.Queue
 	epochManager   *epoch.Manager
+	settler        *epoch.Settler
+	settler        *epoch.Settler
 
 	// Postgres storage (nil if DB_URL not set)
 	pgStore     storage.Store
@@ -209,6 +211,24 @@ func main() {
 	rateLimiter = validation.NewCommandRateLimiter()
 	securityLogger = validation.NewSecurityLogger("security.log")
 	log.Info("Validation and rate limiting initialized")
+
+	// Initialize settler (requires ledger and storage-backed outcome/actions when available)
+	settler = epoch.NewSettler(
+		func() storage.ProtocolOutcomeRepository {
+			if pgStore != nil {
+				return pgStore.ProtocolOutcomes()
+			}
+			return nil
+		}(),
+		func() storage.ProtocolActionRepository {
+			if pgStore != nil {
+				return pgStore.ProtocolActions()
+			}
+			return nil
+		}(),
+		tokenLedger,
+		&scoring.Engine{},
+	)
 
 	// Initialize bounty manager with sample bounties
 	bountyManager = bounty.NewManager()
