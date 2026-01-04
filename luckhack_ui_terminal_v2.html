@@ -364,6 +364,19 @@
         display: none;
       }
 
+      .flash {
+        animation: flashBg 1s ease;
+      }
+
+      @keyframes flashBg {
+        0% {
+          background: rgba(72, 255, 161, 0.14);
+        }
+        100% {
+          background: transparent;
+        }
+      }
+
       .log {
         padding: 12px;
         overflow: auto;
@@ -503,7 +516,7 @@
             </div>
           </div>
           <div class="hud" aria-label="status">
-            <div class="chip"><b>t</b>=<span class="warn" id="countdown">12:18</span></div>
+            <div class="chip"><b>t</b>=<span class="countdown warn" id="countdown">12:18</span></div>
             <div class="chip"><b>AT</b>=<span id="at">75</span></div>
             <div class="chip"><b>MT</b>=<span id="mt">120</span></div>
             <div class="chip"><b>GAS</b>=<span id="gas">0.018</span></div>
@@ -930,6 +943,24 @@
         outputEl.scrollTop = outputEl.scrollHeight;
       }
 
+      function flash(el) {
+        if (!el) return;
+        el.classList.remove("flash");
+        // Force reflow so animation restarts
+        void el.offsetWidth;
+        el.classList.add("flash");
+        setTimeout(() => el.classList.remove("flash"), 900);
+      }
+
+      function logAction(action, details = {}) {
+        const parts = [];
+        for (const [k, v] of Object.entries(details)) {
+          parts.push(`${k}:${v}`);
+        }
+        const msg = parts.length ? `${action} | ${parts.join(" | ")}` : action;
+        out("act", msg, "ok");
+      }
+
       function setView(key) {
         navButtons.forEach((b) => b.setAttribute("aria-current", b.dataset.view === key ? "page" : "false"));
         views.forEach((v, k) => (v.style.display = k === key ? "block" : "none"));
@@ -1050,19 +1081,35 @@
           row.children[2].textContent = String(combined);
           row.children[6].textContent = payout ? fmtUSD(payout) : "—";
           leaderboardRowsEl.appendChild(row);
-          if (isYou && payoutEl) payoutEl.textContent = payout ? fmtUSD(payout) : "$0";
+          if (isYou && payoutEl) {
+            payoutEl.textContent = payout ? fmtUSD(payout) : "$0";
+            flash(payoutEl);
+          }
         }
+      }
+
+      function getYourRank() {
+        if (!leaderboardRowsEl) return null;
+        const rows = Array.from(leaderboardRowsEl.querySelectorAll("tr"));
+        for (const row of rows) {
+          if (row.dataset.team === "you") {
+            return row.children[0]?.textContent?.trim() || null;
+          }
+        }
+        return null;
       }
 
       function applySpendMT(amount) {
         const current = n(mtEl.textContent) ?? 0;
         setNum(mtEl, Math.max(0, current - amount));
+        flash(mtEl);
       }
 
       function applySpendGas(amount) {
         const current = n(gasEl.textContent) ?? 0;
         const next = Math.max(0, current - amount);
         gasEl.textContent = next.toFixed(3);
+        flash(gasEl);
       }
 
       function setForecast(protocol, ev, sd) {
@@ -1074,6 +1121,7 @@
             row.children[2].textContent = String(sd);
             row.children[3].textContent = "submitted";
             row.children[3].className = "ok";
+            flash(row.children[3]);
             return;
           }
         }
@@ -1086,6 +1134,7 @@
           if (name === item) {
             row.children[4].textContent = `${bid} MT`;
             row.children[4].className = "ok";
+            flash(row.children[4]);
             return;
           }
         }
@@ -1097,6 +1146,7 @@
         if (!row) return;
         row.children[3].textContent = status;
         row.children[3].className = status.includes("queued") ? "ok" : "muted2";
+        flash(row.children[3]);
       }
 
       function proposePlanFromIntent(intent) {
@@ -1135,7 +1185,10 @@
           const p = getFlag(trimmed, "--protocol");
           const ev = n(getFlag(trimmed, "--ev"));
           const sd = n(getFlag(trimmed, "--sd"));
-          if (p && ev !== null && sd !== null) setForecast(p, ev, sd);
+          if (p && ev !== null && sd !== null) {
+            setForecast(p, ev, sd);
+            logAction("forecast submit", { protocol: p, ev: ev, sd: sd });
+          }
         }
 
         if (head === "market" && parts[1] === "bid") {
@@ -1144,16 +1197,19 @@
           if (item && bid !== null) {
             setMarketBid(item, bid);
             applySpendMT(5);
+            logAction("market bid", { item, bid: `${bid} MT`, cost: "5 MT" });
           }
         }
 
         if (head === "shop" && parts[1] === "buy") {
           applySpendMT(5);
+          logAction("shop buy", { cost: "5 MT" });
         }
 
         if (head === "duels" && parts[1] === "queue") {
           applySpendMT(10);
           setDuelQueued("queued (matchmaking)");
+          logAction("duels queue", { entry: "10 MT", status: "queued" });
         }
 
         if (head === "act") {
@@ -1162,17 +1218,26 @@
           const points = 40;
           const currentScore = n(scoreEl.textContent) ?? 0;
           setNum(scoreEl, currentScore + points);
+          flash(scoreEl);
+          let shareNow = null;
 
           if (protocol && protocolState[protocol]) {
             const s = protocolState[protocol];
             s.share = Math.min(0.25, s.share + points / s.pool);
             renderProtocolMetrics();
-            out("↳", `receipt=tx_mock protocol=${protocol} gas=0.001 points=+${points} share_now=${fmtShare(s.share)}`, "muted");
+            shareNow = fmtShare(s.share);
+            out("↳", `receipt=tx_mock protocol=${protocol} gas=0.001 points=+${points} share_now=${shareNow}`, "muted");
           } else {
             out("↳", `receipt=tx_mock gas=0.001 points=+${points}`, "muted");
           }
 
           recomputeLeaderboard();
+          const rank = getYourRank();
+          if (protocol) {
+            logAction("act --protocol", { protocol, points: `+${points}`, gas: "0.001", share: shareNow ?? "—", rank: rank ?? "—" });
+          } else {
+            logAction("act", { points: `+${points}`, gas: "0.001", rank: rank ?? "—" });
+          }
         }
 
         if (head === "logs" && parts[1] === "export") {
