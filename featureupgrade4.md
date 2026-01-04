@@ -38,7 +38,7 @@ LuckHack has completed its security foundation with team registration, session m
 | Epoch Settlement | BLOCKING | Phase timer exists but doesn't settle |
 | Token Economy | HIGH | AT/MT ledger stub (JSON) + auctions stub; bounties/duel queues stubbed; scoring missing |
 | Database | MEDIUM | JSON files only, no PostgreSQL |
-| Payment Integration | MEDIUM | Status tracked but not enforced or integrated |
+| Payment Integration | MEDIUM | Manual + stub ETH quotes (no chain monitor) |
 
 ---
 

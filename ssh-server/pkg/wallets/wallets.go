@@ -45,6 +45,7 @@ type WalletBinding struct {
 	TeamName          string        `json:"team_name"`
 	WalletAddress     string        `json:"wallet_address"`
 	PaymentStatus     PaymentStatus `json:"payment_status"`
+	PaymentReference  string        `json:"payment_reference,omitempty"`
 	PaymentMethod     PaymentMethod `json:"payment_method,omitempty"`
 	BoundAt           time.Time     `json:"bound_at"`
 	PaymentVerifiedAt *time.Time    `json:"payment_verified_at,omitempty"`
@@ -257,6 +258,27 @@ func (r *Registry) CheckPaymentStatus(teamID string) (PaymentStatus, error) {
 	r.saveUnlocked()
 
 	return binding.PaymentStatus, nil
+}
+
+// MarkPaymentPending marks a team's payment as pending (e.g., after quote issuance).
+func (r *Registry) MarkPaymentPending(teamID string, method PaymentMethod, ref string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	binding, exists := r.bindings[teamID]
+	if !exists {
+		return ErrWalletNotFound
+	}
+
+	binding.PaymentStatus = PaymentPending
+	binding.PaymentMethod = method
+	binding.PaymentReference = ref
+	now := time.Now()
+	binding.LastCheckedAt = &now
+
+	r.logOperation(teamID, "payment_pending", binding.WalletAddress, "success", "payment quote issued", "")
+
+	return r.saveUnlocked()
 }
 
 // IsPaymentVerified checks if a team has verified payment

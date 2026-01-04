@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"luckhack-ssh/pkg/ledger"
+	"luckhack-ssh/pkg/payments"
 	"luckhack-ssh/pkg/sessions"
 	"luckhack-ssh/pkg/teams"
 	"luckhack-ssh/pkg/validation"
@@ -54,6 +55,7 @@ var (
 	rateLimiter     *validation.CommandRateLimiter
 	securityLogger  *validation.SecurityLogger
 	tokenLedger     *ledger.Registry
+	paymentMonitor  *payments.Monitor
 )
 
 func main() {
@@ -91,6 +93,10 @@ func main() {
 		os.Exit(1)
 	}
 	log.Info("Ledger initialized", "file", ledgerFile, "entries", tokenLedger.Count())
+
+	// Initialize payment monitor (stubbed, fixed FX)
+	paymentMonitor = payments.NewMonitor(os.Getenv("PAYMENT_RECEIVER"), 100.0)
+	log.Info("Payment monitor initialized", "receiver", os.Getenv("PAYMENT_RECEIVER"), "entry_fee_usd", 100.0)
 
 	// Initialize validation components
 	rateLimiter = validation.NewCommandRateLimiter()
@@ -209,7 +215,7 @@ func teaHandler(s ssh.Session) (tea.Model, []tea.ProgramOption) {
 		}
 	}
 
-	m := initialModel(pty.Window.Width, pty.Window.Height, renderer, s.User(), teamID, teamName, sessionToken, sessionID, tokenLedger, seedBalance)
+	m := initialModel(pty.Window.Width, pty.Window.Height, renderer, s.User(), teamID, teamName, sessionToken, sessionID, tokenLedger, seedBalance, paymentMonitor)
 	return m, []tea.ProgramOption{tea.WithAltScreen()}
 }
 
@@ -260,6 +266,7 @@ type model struct {
 	score           int
 	payout          string
 	ledger          *ledger.Registry
+	paymentMon      *payments.Monitor
 	logs            []logEntry
 	protocols       []protocol
 	input           textinput.Model
@@ -336,7 +343,7 @@ var commandRegistry = []commandDef{
 	},
 	{
 		name:        "payment",
-		subcommands: []string{"verify", "list-pending", "report"},
+		subcommands: []string{"quote", "status", "verify", "list-pending", "report", "simulate"},
 	},
 	{
 		name:        "ledger",
@@ -464,7 +471,7 @@ func tickCmd() tea.Cmd {
 	})
 }
 
-func initialModel(width, height int, renderer *lipgloss.Renderer, user, teamID, teamName, sessionToken, sessionID string, l *ledger.Registry, bal ledger.Balance) model {
+func initialModel(width, height int, renderer *lipgloss.Renderer, user, teamID, teamName, sessionToken, sessionID string, l *ledger.Registry, bal ledger.Balance, payMon *payments.Monitor) model {
 	ti := textinput.New()
 	ti.Placeholder = "Type command... (try: forecast submit --protocol DriftSwap --ev 180 --sd 95)"
 	ti.Focus()
@@ -502,6 +509,7 @@ func initialModel(width, height int, renderer *lipgloss.Renderer, user, teamID, 
 		input:        ti,
 		inputMode:    true,
 		ledger:       l,
+		paymentMon:   payMon,
 		protocols: []protocol{
 			{"DEX", "DriftSwap", "MED", 12000, 2.8, 180, 95, 0.002, nil},
 			{"LEND", "VaultLend", "HIGH", 18000, 3.6, 240, 70, 0.003, nil},
@@ -1407,6 +1415,38 @@ func (m *model) handlePayment(parts []string) {
 	}
 
 	switch parts[1] {
+	case "quote":
+		if m.paymentMon == nil {
+			m.addLog("err", "Payment monitor unavailable", "bad")
+			return
+		}
+		binding, err := walletRegistry.GetBinding(m.teamID)
+		if err != nil {
+			m.addLog("err", "No wallet bound. Use: wallet bind <address>", "bad")
+			return
+		}
+		q := m.paymentMon.QuotePayment(m.teamID, binding.WalletAddress)
+		_ = walletRegistry.MarkPaymentPending(m.teamID, wallets.PaymentCrypto, q.Reference)
+		m.addLog("ok", "ETH payment quote generated", "ok")
+		m.addLog("sys", fmt.Sprintf("Amount: %.6f ETH ($%.0f @ $%.0f/ETH)", q.AmountETH, q.USDRequested, q.ETHPriceUSD), "ok")
+		m.addLog("sys", fmt.Sprintf("Send to: %s", q.Receiver), "muted")
+		m.addLog("sys", fmt.Sprintf("From: %s", q.FromWallet), "muted")
+		m.addLog("sys", fmt.Sprintf("Ref: %s", q.Reference), "muted")
+		m.addLog("warn", fmt.Sprintf("Expires: %s", q.ExpiresAt.Format(time.RFC3339)), "warn")
+	case "status":
+		status, err := walletRegistry.CheckPaymentStatus(m.teamID)
+		if err != nil {
+			m.addLog("err", "No wallet bound. Use: wallet bind <address>", "bad")
+			return
+		}
+		m.addLog("sys", fmt.Sprintf("Payment Status: %s", status), getPaymentStatusTone(status))
+		if m.paymentMon != nil {
+			if m.paymentMon.IsConfirmed(m.teamID) {
+				m.addLog("ok", "Chain monitor: confirmed", "ok")
+			} else if q, ok := m.paymentMon.QuoteFor(m.teamID); ok {
+				m.addLog("muted", fmt.Sprintf("Quote active: %.6f ETH to %s (ref=%s)", q.AmountETH, q.Receiver, q.Reference), "muted")
+			}
+		}
 	case "verify":
 		// Admin command: manually verify a team's payment
 		if len(parts) < 3 {
@@ -1432,6 +1472,17 @@ func (m *model) handlePayment(parts []string) {
 
 		m.addLog("ok", fmt.Sprintf("Payment verified for team: %s (%s)", targetTeam.Name, targetTeamID), "ok")
 		m.addLog("sys", "Team can now access gameplay commands", "ok")
+
+	case "simulate":
+		// Demo helper: mark this team as paid via stub monitor
+		if m.paymentMon != nil {
+			m.paymentMon.Confirm(m.teamID)
+		}
+		if err := walletRegistry.VerifyPayment(m.teamID, "system", wallets.PaymentCrypto); err != nil {
+			m.addLog("err", fmt.Sprintf("Failed to mark paid: %v", err), "bad")
+			return
+		}
+		m.addLog("ok", "Payment marked as verified (simulated)", "ok")
 
 	case "list-pending":
 		// Admin command: list all teams with pending payments
@@ -1487,7 +1538,7 @@ func (m *model) handlePayment(parts []string) {
 
 	default:
 		m.addLog("err", fmt.Sprintf("Unknown payment subcommand: %s", parts[1]), "bad")
-		m.addLog("sys", "Available: payment verify <team_id>, payment list-pending, payment report", "muted")
+		m.addLog("sys", "Available: payment quote | status | verify <team_id> | list-pending | report | simulate", "muted")
 	}
 }
 
@@ -1921,7 +1972,7 @@ func (m model) renderHelp(header, muted lipgloss.Style) string {
 	lines = append(lines, muted.Render("  team info  |  team list-keys  |  team add-key <key>"))
 	lines = append(lines, muted.Render("  session info  |  session list  |  session logout  |  session extend"))
 	lines = append(lines, muted.Render("  wallet info  |  wallet bind <address>  |  wallet verify  |  wallet history"))
-	lines = append(lines, muted.Render("  payment verify <team_id>  |  payment list-pending  |  payment report"))
+	lines = append(lines, muted.Render("  payment quote | payment status | payment verify <team_id> | payment list-pending | payment report"))
 	lines = append(lines, muted.Render("  ledger [info|export]"))
 	lines = append(lines, muted.Render("  view <name>  |  status  |  clear  |  help"))
 	lines = append(lines, "")
