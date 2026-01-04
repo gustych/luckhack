@@ -11,6 +11,8 @@ import (
 	"syscall"
 	"time"
 
+	"luckhack-ssh/pkg/teams"
+
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
@@ -22,8 +24,9 @@ import (
 )
 
 const (
-	host = "0.0.0.0"
-	port = "2222"
+	host      = "0.0.0.0"
+	port      = "2222"
+	teamsFile = "teams.json"
 )
 
 // Colors matching the web TUI
@@ -37,7 +40,18 @@ var (
 	colorBorder  = lipgloss.Color("#1a3d2a")
 )
 
+var teamRegistry *teams.Registry
+
 func main() {
+	// Initialize team registry
+	registry, err := teams.NewRegistry(teamsFile)
+	if err != nil {
+		log.Error("Could not initialize team registry", "error", err)
+		os.Exit(1)
+	}
+	teamRegistry = registry
+	log.Info("Team registry initialized", "file", teamsFile, "teams", len(registry.ListTeams()))
+
 	s, err := wish.NewServer(
 		wish.WithAddress(net.JoinHostPort(host, port)),
 		wish.WithHostKeyPath(".ssh/id_ed25519"),
@@ -46,7 +60,36 @@ func main() {
 			logging.Middleware(),
 		),
 		wish.WithPublicKeyAuth(func(ctx ssh.Context, key ssh.PublicKey) bool {
-			log.Info("Public key auth attempt", "user", ctx.User(), "key_type", key.Type())
+			// Authenticate against registered teams
+			team, err := teamRegistry.GetBySSHKey(key)
+			if err != nil {
+				log.Warn("Authentication failed",
+					"user", ctx.User(),
+					"key_type", key.Type(),
+					"fingerprint", ssh.FingerprintSHA256(key),
+					"error", err,
+				)
+				return false
+			}
+
+			if team.Status != "active" {
+				log.Warn("Team not active",
+					"team_id", team.ID,
+					"team_name", team.Name,
+					"status", team.Status,
+				)
+				return false
+			}
+
+			// Store team info in context for later use
+			ctx.SetValue("team_id", team.ID)
+			ctx.SetValue("team_name", team.Name)
+
+			log.Info("Authentication successful",
+				"team_id", team.ID,
+				"team_name", team.Name,
+				"key_type", key.Type(),
+			)
 			return true
 		}),
 	)
@@ -79,7 +122,11 @@ func teaHandler(s ssh.Session) (tea.Model, []tea.ProgramOption) {
 	pty, _, _ := s.Pty()
 	renderer := bubbletea.MakeRenderer(s)
 
-	m := initialModel(pty.Window.Width, pty.Window.Height, renderer, s.User())
+	// Get team info from context
+	teamID, _ := s.Context().Value("team_id").(string)
+	teamName, _ := s.Context().Value("team_name").(string)
+
+	m := initialModel(pty.Window.Width, pty.Window.Height, renderer, s.User(), teamID, teamName)
 	return m, []tea.ProgramOption{tea.WithAltScreen()}
 }
 
@@ -114,6 +161,8 @@ type model struct {
 	height       int
 	renderer     *lipgloss.Renderer
 	user         string
+	teamID       string
+	teamName     string
 	showWelcome  bool
 	currentView  view
 	quitting     bool
@@ -186,6 +235,10 @@ var commandRegistry = []commandDef{
 		flagValues: map[string][]string{
 			"": {"arena", "forecast", "market", "bounties", "duels", "leaderboard", "logs", "help"},
 		},
+	},
+	{
+		name:        "team",
+		subcommands: []string{"info", "add-key", "list-keys"},
 	},
 	{name: "open"},
 	{name: "help"},
@@ -308,7 +361,7 @@ func tickCmd() tea.Cmd {
 	})
 }
 
-func initialModel(width, height int, renderer *lipgloss.Renderer, user string) model {
+func initialModel(width, height int, renderer *lipgloss.Renderer, user, teamID, teamName string) model {
 	ti := textinput.New()
 	ti.Placeholder = "Type command... (try: forecast submit --protocol DriftSwap --ev 180 --sd 95)"
 	ti.Focus()
@@ -319,11 +372,18 @@ func initialModel(width, height int, renderer *lipgloss.Renderer, user string) m
 	ti.TextStyle = lipgloss.NewStyle().Foreground(colorText)
 	ti.PlaceholderStyle = lipgloss.NewStyle().Foreground(colorMuted)
 
+	displayName := user
+	if teamName != "" {
+		displayName = teamName
+	}
+
 	return model{
 		width:       width,
 		height:      height,
 		renderer:    renderer,
 		user:        user,
+		teamID:      teamID,
+		teamName:    displayName,
 		showWelcome: true,
 		currentView: viewArena,
 		epoch:       3,
@@ -344,6 +404,7 @@ func initialModel(width, height int, renderer *lipgloss.Renderer, user string) m
 		},
 		logs: []logEntry{
 			{time.Now().Format("15:04:05"), "sys", "Connected via SSH. Welcome to LuckHack!", "ok"},
+			{time.Now().Format("15:04:05"), "sys", fmt.Sprintf("Team: %s (ID: %s)", displayName, teamID), "ok"},
 			{time.Now().Format("15:04:05"), "sys", "tie_breakers = ForecastScore → Cost → MT", "muted"},
 			{time.Now().Format("15:04:05"), "sys", "Type commands below or use hotkeys to navigate", "muted"},
 		},
@@ -600,6 +661,8 @@ func (m *model) executeCommand(cmd string) {
 		m.handleAct(parts)
 	case "duels":
 		m.handleDuels(parts)
+	case "team":
+		m.handleTeam(parts)
 	case "view", "open":
 		if len(parts) > 1 {
 			m.handleView(parts[1])
@@ -608,7 +671,7 @@ func (m *model) executeCommand(cmd string) {
 		m.currentView = viewHelp
 		m.addLog("sys", "Showing help", "ok")
 	case "status":
-		m.addLog("sys", fmt.Sprintf("epoch=%d phase=%s mt=%d score=%d", m.epoch, m.phase, m.mt, m.score), "ok")
+		m.addLog("sys", fmt.Sprintf("epoch=%d phase=%s mt=%d score=%d team=%s", m.epoch, m.phase, m.mt, m.score, m.teamName), "ok")
 	case "clear":
 		m.logs = []logEntry{}
 		m.addLog("sys", "Logs cleared", "ok")
@@ -772,6 +835,63 @@ func (m *model) handleDuels(parts []string) {
 
 	m.mt -= entry
 	m.addLog("ok", fmt.Sprintf("Queued for duel with %d MT entry. Matchmaking...", entry), "ok")
+}
+
+func (m *model) handleTeam(parts []string) {
+	if len(parts) < 2 {
+		m.addLog("err", "Usage: team <info|add-key|list-keys>", "bad")
+		return
+	}
+
+	switch parts[1] {
+	case "info":
+		team, err := teamRegistry.GetByID(m.teamID)
+		if err != nil {
+			m.addLog("err", fmt.Sprintf("Failed to get team info: %v", err), "bad")
+			return
+		}
+		m.addLog("sys", fmt.Sprintf("Team ID: %s", team.ID), "ok")
+		m.addLog("sys", fmt.Sprintf("Team Name: %s", team.Name), "ok")
+		m.addLog("sys", fmt.Sprintf("Email: %s", team.Email), "ok")
+		m.addLog("sys", fmt.Sprintf("Status: %s", team.Status), "ok")
+		m.addLog("sys", fmt.Sprintf("Created: %s", team.CreatedAt.Format("2006-01-02 15:04:05")), "ok")
+		m.addLog("sys", fmt.Sprintf("SSH Keys: %d registered", len(team.SSHPublicKeys)), "ok")
+
+	case "list-keys":
+		team, err := teamRegistry.GetByID(m.teamID)
+		if err != nil {
+			m.addLog("err", fmt.Sprintf("Failed to get team info: %v", err), "bad")
+			return
+		}
+		m.addLog("sys", fmt.Sprintf("Registered SSH keys for %s:", team.Name), "ok")
+		for i, key := range team.SSHPublicKeys {
+			// Show first 50 chars of key
+			preview := key
+			if len(key) > 50 {
+				preview = key[:50] + "..."
+			}
+			m.addLog("sys", fmt.Sprintf("%d. %s", i+1, preview), "muted")
+		}
+
+	case "add-key":
+		if len(parts) < 3 {
+			m.addLog("err", "Usage: team add-key <ssh_public_key>", "bad")
+			m.addLog("sys", "Example: team add-key ssh-ed25519 AAAAC3Nza...", "muted")
+			return
+		}
+		// Join remaining parts as the key (in case it has spaces)
+		newKey := strings.Join(parts[2:], " ")
+
+		if err := teamRegistry.AddSSHKey(m.teamID, newKey); err != nil {
+			m.addLog("err", fmt.Sprintf("Failed to add SSH key: %v", err), "bad")
+			return
+		}
+		m.addLog("ok", "SSH key added successfully", "ok")
+
+	default:
+		m.addLog("err", fmt.Sprintf("Unknown team subcommand: %s", parts[1]), "bad")
+		m.addLog("sys", "Available: team info, team list-keys, team add-key <key>", "muted")
+	}
 }
 
 func getFlag(parts []string, flag string) string {
@@ -1138,6 +1258,7 @@ func (m model) renderHelp(header, muted lipgloss.Style) string {
 	lines = append(lines, muted.Render("  market bid --item <name> --bid <int>"))
 	lines = append(lines, muted.Render("  act --protocol <name> --action <type> --amount <int>"))
 	lines = append(lines, muted.Render("  duels queue --entry <int>"))
+	lines = append(lines, muted.Render("  team info  |  team list-keys  |  team add-key <key>"))
 	lines = append(lines, muted.Render("  view <name>  |  status  |  clear  |  help"))
 	lines = append(lines, "")
 	lines = append(lines, "SCORING")
@@ -1178,10 +1299,12 @@ func (m model) renderWelcome() string {
 	content.WriteString("\n\n")
 	content.WriteString(mutedStyle.Render("  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"))
 	content.WriteString("\n\n")
-	content.WriteString(fmt.Sprintf("                     Welcome, %s\n", warnStyle.Render(m.user)))
+	content.WriteString(fmt.Sprintf("                     Welcome, %s\n", warnStyle.Render(m.teamName)))
 	content.WriteString("\n")
 	content.WriteString(mutedStyle.Render("          A real-time strategy game where forecasting meets action.\n"))
 	content.WriteString(mutedStyle.Render("             Submit predictions. Execute strategies. Win prizes.\n"))
+	content.WriteString("\n")
+	content.WriteString(mutedStyle.Render(fmt.Sprintf("                           Team ID: %s\n", m.teamID)))
 	content.WriteString("\n\n")
 	content.WriteString(mutedStyle.Render("  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"))
 	content.WriteString("\n\n")
