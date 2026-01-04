@@ -229,9 +229,24 @@ if err := m.saveUnlocked(); err != nil {
 
 ---
 
+### 0.8 First-Login OTP path (UX) ✅ ADDED 2026-01-04
+
+**Files:** `pkg/teams/teams.go`, `cmd/server/main.go`, `cmd/register/main.go`, `pkg/db/schema.sql`
+
+**What changed:**
+- Teams now have a one-time `login_token`.
+- SSH server allows password/keyboard-interactive auth with `<team_id> + login_token` for the first login; key auth remains unchanged.
+- Registration CLI prints the OTP so users can enter immediately, then add their SSH key in-session (`team add-key`) and rotate/clear the token.
+- Postgres schema updated to persist `login_token`.
+
+**Impact:** Removes the “must pre-register a key” blocker; smoother onboarding without shipping private keys.
+
+---
+
 ## Phase 1: Game Engine Completion (BLOCKING)
 
 ### 1.1 Epoch Settlement Logic (CRITICAL)
+**Status:** IN PROGRESS — Global epoch/phase manager added; UI now follows manager-driven phases. Settlement still needs leaderboard/ledger integration.
 
 **Problem:** No epoch/phase management exists. The scoring engine is complete but has nothing to trigger it.
 

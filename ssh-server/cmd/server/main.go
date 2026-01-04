@@ -18,6 +18,7 @@ import (
 	"luckhack-ssh/pkg/bounty"
 	dbpkg "luckhack-ssh/pkg/db"
 	"luckhack-ssh/pkg/duel"
+	"luckhack-ssh/pkg/epoch"
 	"luckhack-ssh/pkg/fuzzy"
 	"luckhack-ssh/pkg/ledger"
 	"luckhack-ssh/pkg/payments"
@@ -73,6 +74,7 @@ var (
 	paymentMonitor *payments.Monitor
 	bountyManager  *bounty.Manager
 	duelQueue      *duel.Queue
+	epochManager   *epoch.Manager
 
 	// Postgres storage (nil if DB_URL not set)
 	pgStore     storage.Store
@@ -101,6 +103,15 @@ func main() {
 	persistCfg := persistenceConfig{
 		DBURL: os.Getenv("DB_URL"),
 	}
+
+	// Epoch manager drives phases globally.
+	epochManager = epoch.NewManager(epoch.Config{
+		ForecastDuration: 12 * time.Minute,
+		ActionDuration:   6 * time.Minute,
+		SettleDuration:   2 * time.Minute,
+	})
+	epochCtx, cancelEpoch := context.WithCancel(context.Background())
+	go epochManager.Start(epochCtx)
 
 	// Optionally run readiness check and auto-migration before startup when DB_URL is set.
 	if persistCfg.DBURL != "" {
@@ -295,6 +306,7 @@ func main() {
 
 	// Stop session manager cleanup
 	sessionManager.Stop()
+	cancelEpoch()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -396,39 +408,41 @@ type forecast struct {
 }
 
 type model struct {
-	width           int
-	height          int
-	renderer        *lipgloss.Renderer
-	user            string
-	teamID          string
-	teamName        string
-	sessionToken    string
-	sessionID       string
-	showWelcome     bool
-	currentView     view
-	quitting        bool
-	epoch           int
-	phase           string
-	countdown       int
-	mt              int
-	at              int
-	gas             float64
-	cost            float64
-	forecastScore   int
-	score           int
-	payout          string
-	ledger          *ledger.Registry
-	paymentMon      *payments.Monitor
-	logs            []logEntry
-	protocols       []protocol
-	actions         []protocols.Action
-	input           textinput.Model
-	inputMode       bool
-	cmdHistory      []string
-	historyIdx      int
-	suggestions     []string
-	suggestionIdx   int
-	showSuggestions bool
+	width            int
+	height           int
+	renderer         *lipgloss.Renderer
+	user             string
+	teamID           string
+	teamName         string
+	sessionToken     string
+	sessionID        string
+	showWelcome      bool
+	currentView      view
+	quitting         bool
+	epoch            int
+	phase            string
+	countdown        int
+	lastSettledEpoch int
+	epochManager     *epoch.Manager
+	mt               int
+	at               int
+	gas              float64
+	cost             float64
+	forecastScore    int
+	score            int
+	payout           string
+	ledger           *ledger.Registry
+	paymentMon       *payments.Monitor
+	logs             []logEntry
+	protocols        []protocol
+	actions          []protocols.Action
+	input            textinput.Model
+	inputMode        bool
+	cmdHistory       []string
+	historyIdx       int
+	suggestions      []string
+	suggestionIdx    int
+	showSuggestions  bool
 }
 
 type logEntry struct {
@@ -626,6 +640,8 @@ func tickCmd() tea.Cmd {
 }
 
 func initialModel(width, height int, renderer *lipgloss.Renderer, user, teamID, teamName, sessionToken, sessionID string, l *ledger.Registry, bal ledger.Balance, payMon *payments.Monitor) model {
+	epochNum, phase, remaining := epochManager.CurrentState()
+
 	ti := textinput.New()
 	ti.Placeholder = "Type command... (try: forecast submit --protocol DriftSwap --ev 180 --sd 95)"
 	ti.Focus()
@@ -642,30 +658,32 @@ func initialModel(width, height int, renderer *lipgloss.Renderer, user, teamID, 
 	}
 
 	return model{
-		width:         width,
-		height:        height,
-		renderer:      renderer,
-		user:          user,
-		teamID:        teamID,
-		teamName:      displayName,
-		sessionToken:  sessionToken,
-		sessionID:     sessionID,
-		showWelcome:   true,
-		currentView:   viewArena,
-		epoch:         3,
-		phase:         "FORECAST",
-		countdown:     738, // 12:18 in seconds
-		mt:            bal.MT,
-		at:            bal.AT,
-		gas:           0.018,
-		cost:          0.0,
-		forecastScore: 0,
-		score:         4982,
-		payout:        "$7,000",
-		input:         ti,
-		inputMode:     true,
-		ledger:        l,
-		paymentMon:    payMon,
+		width:            width,
+		height:           height,
+		renderer:         renderer,
+		user:             user,
+		teamID:           teamID,
+		teamName:         displayName,
+		sessionToken:     sessionToken,
+		sessionID:        sessionID,
+		showWelcome:      true,
+		currentView:      viewArena,
+		epoch:            epochNum,
+		phase:            string(phase),
+		countdown:        int(remaining.Seconds()),
+		lastSettledEpoch: epochNum - 1,
+		epochManager:     epochManager,
+		mt:               bal.MT,
+		at:               bal.AT,
+		gas:              0.018,
+		cost:             0.0,
+		forecastScore:    0,
+		score:            4982,
+		payout:           "$7,000",
+		input:            ti,
+		inputMode:        true,
+		ledger:           l,
+		paymentMon:       payMon,
 		protocols: []protocol{
 			{"DEX", "DriftSwap", "MED", 12000, 2.8, 180, 95, 0.002, nil, 0},
 			{"LEND", "VaultLend", "HIGH", 18000, 3.6, 240, 70, 0.003, nil, 0},
@@ -700,20 +718,24 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.showWelcome {
 			return m, tickCmd()
 		}
-		m.countdown--
-		if m.countdown <= 0 {
-			// Cycle phases
-			switch m.phase {
-			case "FORECAST":
-				m.phase = "ACTION"
-				m.countdown = 1080 // 18 minutes
-				m.addLog("sys", "Phase changed to ACTION", "warn")
-			case "ACTION":
-				m.phase = "SETTLE"
-				m.countdown = 240 // 4 minutes
-				m.addLog("sys", "Phase changed to SETTLE", "warn")
-			case "SETTLE":
+
+		if m.epochManager != nil {
+			epochNum, phase, remaining := m.epochManager.CurrentState()
+			prevPhase := m.phase
+			m.epoch = epochNum
+			m.phase = string(phase)
+			m.countdown = int(remaining.Seconds())
+			if m.countdown < 0 {
+				m.countdown = 0
+			}
+
+			if prevPhase != m.phase {
+				m.addLog("sys", fmt.Sprintf("Phase changed to %s", m.phase), "warn")
+			}
+
+			if m.phase == string(epoch.PhaseSettle) && m.lastSettledEpoch != epochNum {
 				m.settleEpoch("auto")
+				m.lastSettledEpoch = epochNum
 			}
 		}
 		return m, tickCmd()
