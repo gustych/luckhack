@@ -53,6 +53,27 @@ type LedgerEntry struct {
 	CreatedAt time.Time
 }
 
+// LeaderboardRow represents a scored team entry.
+type LeaderboardRow struct {
+	TeamID        string
+	TeamName      string
+	CombinedScore int
+	ForecastScore int
+	GameScore     int
+	Cost          float64
+	Risk          float64
+	Rank          int
+	Epoch         int
+	CreatedAt     time.Time
+}
+
+// LeaderboardRepository persists scored rows.
+type LeaderboardRepository interface {
+	Append(ctx context.Context, row *LeaderboardRow) error
+	Top(ctx context.Context, limit int) ([]*LeaderboardRow, error)
+	LatestByTeam(ctx context.Context, teamID string, limit int) ([]*LeaderboardRow, error)
+}
+
 // Bounty describes a task with MT reward.
 type Bounty struct {
 	ID        string

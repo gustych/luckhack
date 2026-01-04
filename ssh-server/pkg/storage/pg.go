@@ -30,6 +30,7 @@ type PgStore struct {
 	duels    *pgDuelRepo
 	outcomes *pgOutcomeRepo
 	actions  *pgActionRepo
+	board    *pgLeaderboardRepo
 }
 
 // NewPgStore creates a new PostgreSQL-backed store.
@@ -56,6 +57,7 @@ func NewPgStore(dbURL string) (*PgStore, error) {
 	s.duels = &pgDuelRepo{db: db}
 	s.outcomes = &pgOutcomeRepo{db: db}
 	s.actions = &pgActionRepo{db: db}
+	s.board = &pgLeaderboardRepo{db: db}
 
 	return s, nil
 }
@@ -68,6 +70,7 @@ func (s *PgStore) Bounties() BountyRepository                  { return s.bounti
 func (s *PgStore) Duels() DuelRepository                       { return s.duels }
 func (s *PgStore) ProtocolOutcomes() ProtocolOutcomeRepository { return s.outcomes }
 func (s *PgStore) ProtocolActions() ProtocolActionRepository   { return s.actions }
+func (s *PgStore) Leaderboard() LeaderboardRepository          { return s.board }
 func (s *PgStore) Close() error                                { return s.db.Close() }
 
 func fingerprintKey(key string) string {
