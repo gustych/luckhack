@@ -1166,18 +1166,8 @@ func (m *model) executeCommand(cmd string) {
 	}
 
 	switch parts[0] {
-	case "settle":
-		m.settleEpoch("manual")
-	case "team":
-		m.handleTeam(parts)
 	case "glossary":
 		m.handleGlossary(parts)
-	case "admin":
-		m.handleAdmin(parts)
-	case "view", "open":
-		if len(parts) > 1 {
-			m.handleView(parts[1])
-		}
 	default:
 		m.addLog("err", fmt.Sprintf("Unknown command: %s. Type 'help' for commands.", parts[0]), "bad")
 	}
