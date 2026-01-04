@@ -6,14 +6,17 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
 var (
-	ErrNotFound = errors.New("not found")
-	ErrConflict = errors.New("already exists")
+	ErrNotFound            = errors.New("not found")
+	ErrConflict            = errors.New("already exists")
+	ErrInsufficientBalance = errors.New("insufficient balance")
+	ErrUnknownToken        = errors.New("unknown token")
 )
 
 // PgStore implements Store using PostgreSQL.
@@ -439,6 +442,68 @@ func (r *pgLedgerRepo) Append(ctx context.Context, e *LedgerEntry) error {
 		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
 		e.ID, e.TeamID, e.Token, e.Delta, e.BalanceAT, e.BalanceMT, e.Reason, e.Ref, e.CreatedAt)
 	return err
+}
+
+// AppendWithBalance applies a delta with a row-level lock to prevent overdrafts.
+func (r *pgLedgerRepo) AppendWithBalance(ctx context.Context, e *LedgerEntry) (*LedgerEntry, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	committed := false
+	defer func() {
+		if !committed {
+			_ = tx.Rollback()
+		}
+	}()
+
+	var balanceAT, balanceMT int
+	err = tx.QueryRowContext(ctx,
+		`SELECT COALESCE(balance_at, 0), COALESCE(balance_mt, 0)
+		 FROM ledger WHERE team_id = $1
+		 ORDER BY created_at DESC
+		 LIMIT 1
+		 FOR UPDATE`, e.TeamID).Scan(&balanceAT, &balanceMT)
+	if err == sql.ErrNoRows {
+		err = nil
+		balanceAT, balanceMT = 0, 0
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	token := strings.ToUpper(e.Token)
+	newEntry := *e
+	switch token {
+	case "AT":
+		if balanceAT+e.Delta < 0 {
+			return nil, ErrInsufficientBalance
+		}
+		newEntry.BalanceAT = balanceAT + e.Delta
+		newEntry.BalanceMT = balanceMT
+	case "MT":
+		if balanceMT+e.Delta < 0 {
+			return nil, ErrInsufficientBalance
+		}
+		newEntry.BalanceAT = balanceAT
+		newEntry.BalanceMT = balanceMT + e.Delta
+	default:
+		return nil, ErrUnknownToken
+	}
+
+	_, err = tx.ExecContext(ctx,
+		`INSERT INTO ledger (id, team_id, token, delta, balance_at, balance_mt, reason, ref, created_at)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+		newEntry.ID, newEntry.TeamID, token, newEntry.Delta, newEntry.BalanceAT, newEntry.BalanceMT, newEntry.Reason, newEntry.Ref, newEntry.CreatedAt)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	committed = true
+	return &newEntry, nil
 }
 
 func (r *pgLedgerRepo) GetBalance(ctx context.Context, teamID string) (at, mt int, err error) {

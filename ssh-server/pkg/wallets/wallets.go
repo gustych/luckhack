@@ -426,8 +426,12 @@ func (r *Registry) MarkPaymentPending(teamID string, method PaymentMethod, ref s
 
 // IsPaymentVerified checks if a team has verified payment
 func (r *Registry) IsPaymentVerified(teamID string) bool {
-	if r.store != nil {
-		binding, err := r.store.GetByTeamID(context.Background(), teamID)
+	r.mu.RLock()
+	store := r.store
+	r.mu.RUnlock()
+
+	if store != nil {
+		binding, err := store.GetByTeamID(context.Background(), teamID)
 		if err != nil {
 			return false
 		}

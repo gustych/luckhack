@@ -3,6 +3,7 @@ package sessions
 import (
 	"context"
 	"crypto/rand"
+	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -175,6 +176,9 @@ func (m *Manager) CreateSession(teamID, teamName, ipAddress string) (*Session, e
 		// Rollback
 		delete(m.sessions, sessionID)
 		delete(m.tokenIndex, token)
+		if sessions := m.teamSessions[teamID]; len(sessions) > 0 {
+			m.teamSessions[teamID] = sessions[:len(sessions)-1]
+		}
 		return nil, err
 	}
 
@@ -217,14 +221,15 @@ func (m *Manager) ValidateToken(token string) (*Session, error) {
 		return session, nil
 	}
 
-	sessionID, exists := m.tokenIndex[token]
-	if !exists {
-		return nil, ErrInvalidToken
+	var session *Session
+	for _, s := range m.sessions {
+		if subtle.ConstantTimeCompare([]byte(s.Token), []byte(token)) == 1 {
+			session = s
+			break
+		}
 	}
-
-	session, exists := m.sessions[sessionID]
-	if !exists {
-		return nil, ErrSessionNotFound
+	if session == nil {
+		return nil, ErrInvalidToken
 	}
 
 	if session.IsExpired() {
@@ -256,17 +261,13 @@ func (m *Manager) GetByToken(token string) (*Session, error) {
 		return fromStorageSession(s), nil
 	}
 
-	sessionID, exists := m.tokenIndex[token]
-	if !exists {
-		return nil, ErrInvalidToken
+	for _, session := range m.sessions {
+		if subtle.ConstantTimeCompare([]byte(session.Token), []byte(token)) == 1 {
+			return session, nil
+		}
 	}
 
-	session, exists := m.sessions[sessionID]
-	if !exists {
-		return nil, ErrSessionNotFound
-	}
-
-	return session, nil
+	return nil, ErrInvalidToken
 }
 
 // GetByID retrieves a session by ID

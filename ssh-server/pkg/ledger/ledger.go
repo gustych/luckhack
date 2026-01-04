@@ -272,43 +272,28 @@ func (r *Registry) applyDelta(teamID string, token Token, delta int, reason, ref
 		defer r.mu.Unlock()
 
 		ctx := context.Background()
-		at, mt, err := r.store.GetBalance(ctx, teamID)
-		if err != nil {
-			return Entry{}, err
-		}
-
-		bal := Balance{AT: at, MT: mt}
-
-		switch token {
-		case TokenAT:
-			if bal.AT+delta < 0 {
-				return Entry{}, ErrInsufficientBalance
-			}
-			bal.AT += delta
-		case TokenMT:
-			if bal.MT+delta < 0 {
-				return Entry{}, ErrInsufficientBalance
-			}
-			bal.MT += delta
-		default:
-			return Entry{}, ErrUnknownToken
-		}
-
 		entry := Entry{
 			ID:        randomID(),
 			TeamID:    teamID,
 			Token:     token,
 			Delta:     delta,
-			Balance:   bal,
 			Reason:    reason,
 			Ref:       ref,
 			CreatedAt: time.Now(),
 		}
 
-		if err := r.store.Append(ctx, toStorageEntry(entry)); err != nil {
-			return Entry{}, err
+		stored, err := r.store.AppendWithBalance(ctx, toStorageEntry(entry))
+		if err != nil {
+			switch {
+			case errors.Is(err, storage.ErrInsufficientBalance):
+				return Entry{}, ErrInsufficientBalance
+			case errors.Is(err, storage.ErrUnknownToken):
+				return Entry{}, ErrUnknownToken
+			default:
+				return Entry{}, err
+			}
 		}
-		return entry, nil
+		return fromStorageEntry(stored), nil
 	}
 
 	r.mu.Lock()

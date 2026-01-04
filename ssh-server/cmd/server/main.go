@@ -8,6 +8,7 @@ import (
 	"net"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"syscall"
@@ -1416,6 +1417,11 @@ func (m *model) handleBounties(parts []string) {
 }
 
 func (m *model) handleAdmin(parts []string) {
+	if !m.isAdmin() {
+		m.addLog("err", "Admin access denied", "bad")
+		return
+	}
+
 	type backupBundle struct {
 		Teams     json.RawMessage `json:"teams"`
 		Sessions  json.RawMessage `json:"sessions"`
@@ -1432,6 +1438,13 @@ func (m *model) handleAdmin(parts []string) {
 	if file == "" {
 		file = "state_backup.json"
 	}
+	sanitizedPath, err := sanitizeBackupPath(file)
+	if err != nil {
+		m.addLog("err", err.Error(), "bad")
+		return
+	}
+	file = sanitizedPath
+
 	switch parts[1] {
 	case "backup":
 		bundle := backupBundle{Timestamp: time.Now()}
@@ -1481,6 +1494,36 @@ func (m *model) handleAdmin(parts []string) {
 	default:
 		m.addLog("err", "Unknown admin subcommand. Use: backup | restore", "bad")
 	}
+}
+
+func (m *model) isAdmin() bool {
+	if m.teamID == "" {
+		return false
+	}
+	for _, id := range strings.Split(os.Getenv("ADMIN_TEAM_IDS"), ",") {
+		if strings.TrimSpace(id) == m.teamID {
+			return true
+		}
+	}
+	return false
+}
+
+func sanitizeBackupPath(file string) (string, error) {
+	backupDir := os.Getenv("BACKUP_DIR")
+	if backupDir == "" {
+		backupDir = "./backups"
+	}
+
+	clean := filepath.Clean(file)
+	if filepath.IsAbs(clean) || strings.Contains(clean, "..") {
+		return "", fmt.Errorf("invalid backup path: use a filename only")
+	}
+
+	if err := os.MkdirAll(backupDir, 0o700); err != nil {
+		return "", fmt.Errorf("failed to prepare backup directory: %w", err)
+	}
+
+	return filepath.Join(backupDir, clean), nil
 }
 
 func (m *model) settleEpoch(reason string) {

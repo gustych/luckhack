@@ -67,7 +67,7 @@ ID: fmt.Sprintf("duel_%s_%d", time.Now().Format("150405"), q.nextMatchID),
 
 ---
 
-### 0.2 Admin Commands Access Control (HIGH)
+### 0.2 Admin Commands Access Control (HIGH) ✅ FIXED 2026-01-04
 
 **File:** `cmd/server/main.go:1418-1484`
 
@@ -101,7 +101,7 @@ func (m *model) isAdmin() bool {
 
 ---
 
-### 0.3 Path Traversal in Backup/Restore (HIGH)
+### 0.3 Path Traversal in Backup/Restore (HIGH) ✅ FIXED 2026-01-04
 
 **File:** `cmd/server/main.go:1431-1462`
 
@@ -130,7 +130,7 @@ func sanitizeBackupPath(file string) (string, error) {
 
 ---
 
-### 0.4 Race Condition in IsPaymentVerified (MEDIUM)
+### 0.4 Race Condition in IsPaymentVerified (MEDIUM) ✅ FIXED 2026-01-04
 
 **File:** `pkg/wallets/wallets.go:428-446`
 
@@ -156,7 +156,7 @@ func (r *Registry) IsPaymentVerified(teamID string) bool {
 
 ---
 
-### 0.5 Ledger Balance Atomicity (MEDIUM)
+### 0.5 Ledger Balance Atomicity (MEDIUM) ✅ FIXED 2026-01-04
 
 **File:** `pkg/ledger/ledger.go:269-312`
 
@@ -181,7 +181,7 @@ func (r *Registry) applyDelta(teamID string, token Token, delta int, reason, ref
 
 ---
 
-### 0.6 Constant-Time Token Comparison (MEDIUM)
+### 0.6 Constant-Time Token Comparison (MEDIUM) ✅ FIXED 2026-01-04
 
 **File:** `pkg/sessions/sessions.go`
 
@@ -208,7 +208,7 @@ func (m *Manager) GetByToken(token string) (*Session, error) {
 
 ---
 
-### 0.7 Missing Rollback for teamSessions (LOW)
+### 0.7 Missing Rollback for teamSessions (LOW) ✅ FIXED 2026-01-04
 
 **File:** `pkg/sessions/sessions.go:170-179`
 

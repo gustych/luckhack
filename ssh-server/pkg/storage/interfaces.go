@@ -166,6 +166,7 @@ type SessionRepository interface {
 // LedgerRepository defines ledger operations.
 type LedgerRepository interface {
 	Append(ctx context.Context, entry *LedgerEntry) error
+	AppendWithBalance(ctx context.Context, entry *LedgerEntry) (*LedgerEntry, error)
 	GetBalance(ctx context.Context, teamID string) (at, mt int, err error)
 	ListByTeam(ctx context.Context, teamID string, limit int) ([]*LedgerEntry, error)
 	ExportAll(ctx context.Context) ([]*LedgerEntry, error)
