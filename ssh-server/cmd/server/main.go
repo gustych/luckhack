@@ -13,6 +13,7 @@ import (
 
 	"luckhack-ssh/pkg/ledger"
 	"luckhack-ssh/pkg/payments"
+	"luckhack-ssh/pkg/scoring"
 	"luckhack-ssh/pkg/sessions"
 	"luckhack-ssh/pkg/teams"
 	"luckhack-ssh/pkg/validation"
@@ -263,6 +264,8 @@ type model struct {
 	mt              int
 	at              int
 	gas             float64
+	cost            float64
+	forecastScore   int
 	score           int
 	payout          string
 	ledger          *ledger.Registry
@@ -322,6 +325,9 @@ var commandRegistry = []commandDef{
 		name:        "duels",
 		subcommands: []string{"queue"},
 		flags:       []string{"--entry"},
+	},
+	{
+		name: "settle",
 	},
 	{
 		name: "view",
@@ -504,6 +510,8 @@ func initialModel(width, height int, renderer *lipgloss.Renderer, user, teamID, 
 		mt:           bal.MT,
 		at:           bal.AT,
 		gas:          0.018,
+		cost:         0.0,
+		forecastScore: 0,
 		score:        4982,
 		payout:       "$7,000",
 		input:        ti,
@@ -823,6 +831,8 @@ func (m *model) executeCommand(cmd string) {
 		m.handleAct(parts)
 	case "duels":
 		m.handleDuels(parts)
+	case "settle":
+		m.handleSettle()
 	case "team":
 		m.handleTeam(parts)
 	case "session":
@@ -841,7 +851,8 @@ func (m *model) executeCommand(cmd string) {
 		m.currentView = viewHelp
 		m.addLog("sys", "Showing help", "ok")
 	case "status":
-		m.addLog("sys", fmt.Sprintf("epoch=%d phase=%s mt=%d score=%d team=%s", m.epoch, m.phase, m.mt, m.score, m.teamName), "ok")
+		m.addLog("sys", fmt.Sprintf("epoch=%d phase=%s mt=%d at=%d score=%d forecast=%d cost=%.3f team=%s",
+			m.epoch, m.phase, m.mt, m.at, m.score, m.forecastScore, m.cost, m.teamName), "ok")
 	case "clear":
 		m.logs = []logEntry{}
 		m.addLog("sys", "Logs cleared", "ok")
@@ -962,6 +973,7 @@ func (m *model) handleForecast(parts []string) {
 	m.addLog("ok", fmt.Sprintf("Forecast submitted: %s ev=%d sd=%d", protocol, ev, sd), "ok")
 	if !alreadyForecasted {
 		m.score += 10 // Small score boost for submitting forecast
+		m.forecastScore += 12
 	}
 }
 
@@ -1104,6 +1116,7 @@ func (m *model) handleAct(parts []string) {
 
 			m.protocols[i].share += float64(amount) / float64(m.protocols[i].pool) * 100
 			m.gas += 0.001
+			m.cost += 0.001
 			points := amount / 10
 			m.score += points
 			m.addLog("ok", fmt.Sprintf("Action executed: %s %s amount=%d (+%d pts)", protocol, action, amount, points), "ok")
@@ -1157,7 +1170,27 @@ func (m *model) handleDuels(parts []string) {
 	} else {
 		m.mt -= entry
 	}
+
+	m.cost += 0.001
 	m.addLog("ok", fmt.Sprintf("Queued for duel with %d MT entry. Matchmaking...", entry), "ok")
+}
+
+func (m *model) handleSettle() {
+	combined := scoring.Combined(scoring.Card{
+		ForecastScore: m.forecastScore,
+		GameScore:     m.score,
+		Cost:          m.cost,
+		MT:            m.mt,
+	})
+
+	m.addLog("ok", fmt.Sprintf("Epoch %d settled. CombinedScore=%d (forecast=%d, game=%d, cost=%.3f, mt=%d)",
+		m.epoch, combined, m.forecastScore, m.score, m.cost, m.mt), "ok")
+	m.phase = "FORECAST"
+	m.countdown = 738
+	m.epoch++
+	if m.epoch > 6 {
+		m.epoch = 1
+	}
 }
 
 func (m *model) handleTeam(parts []string) {
@@ -1911,9 +1944,15 @@ func (m model) renderLeaderboard(header, muted, ok, warn lipgloss.Style) string 
 	lines = append(lines, "")
 	lines = append(lines, fmt.Sprintf("%3s  %-16s %8s %8s %6s %10s", "#", "TEAM", "COMBINED", "FORECAST", "MT", "PAYOUT"))
 	lines = append(lines, muted.Render(strings.Repeat("─", 60)))
+	combined := scoring.Combined(scoring.Card{
+		ForecastScore: m.forecastScore,
+		GameScore:     m.score,
+		Cost:          m.cost,
+		MT:            m.mt,
+	})
 	lines = append(lines, fmt.Sprintf("%3d  %-16s %8d %8s %6d %10s", 1, "BayesBandits", 5320, "+340", 88, warn.Render("$15,000")))
 	lines = append(lines, fmt.Sprintf("%3d  %-16s %8d %8s %6d %10s", 2, "QuantGarden", 5118, "+268", 142, "$10,000"))
-	lines = append(lines, ok.Render(fmt.Sprintf("%3d  %-16s %8d %8s %6d %10s", 3, "you", m.score, "+222", m.mt, "$7,000")))
+	lines = append(lines, ok.Render(fmt.Sprintf("%3d  %-16s %8d %8s %6d %10s", 3, "you", combined, fmt.Sprintf("+%d", m.forecastScore), m.mt, "$7,000")))
 	lines = append(lines, fmt.Sprintf("%3d  %-16s %8d %8s %6d %10s", 4, "ProbPirates", 4750, "+195", 95, "$5,000"))
 	lines = append(lines, fmt.Sprintf("%3d  %-16s %8d %8s %6d %10s", 5, "DataDragons", 4620, "+180", 110, "$4,000"))
 
@@ -1974,6 +2013,7 @@ func (m model) renderHelp(header, muted lipgloss.Style) string {
 	lines = append(lines, muted.Render("  wallet info  |  wallet bind <address>  |  wallet verify  |  wallet history"))
 	lines = append(lines, muted.Render("  payment quote | payment status | payment verify <team_id> | payment list-pending | payment report"))
 	lines = append(lines, muted.Render("  ledger [info|export]"))
+	lines = append(lines, muted.Render("  settle (simulate epoch)"))
 	lines = append(lines, muted.Render("  view <name>  |  status  |  clear  |  help"))
 	lines = append(lines, "")
 	lines = append(lines, "SCORING")

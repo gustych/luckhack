@@ -34,8 +34,8 @@ LuckHack has completed its security foundation with team registration, session m
 | Component | Impact | Current State |
 |-----------|--------|---------------|
 | Protocol Simulators | BLOCKING | Only hardcoded names, no logic |
-| Scoring Engine | BLOCKING | No ForecastScore, GameScore, CombinedScore |
-| Epoch Settlement | BLOCKING | Phase timer exists but doesn't settle |
+| Scoring Engine | BLOCKING | CombinedScore stubbed (forecast + game - cost), no real calc |
+| Epoch Settlement | BLOCKING | Manual `settle` command stub; no auto settlement |
 | Token Economy | HIGH | AT/MT ledger stub (JSON) + auctions stub; bounties/duel queues stubbed; scoring missing |
 | Database | MEDIUM | JSON files only, no PostgreSQL |
 | Payment Integration | MEDIUM | Manual + stub ETH quotes (no chain monitor) |
