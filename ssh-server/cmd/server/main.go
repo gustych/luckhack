@@ -1506,6 +1506,27 @@ func (m *model) settleEpoch(reason string) {
 		msg = fmt.Sprintf("%s [%s]", msg, reason)
 	}
 	m.addLog("ok", msg, "ok")
+
+	// Persist protocol outcomes when a DB store is available.
+	if pgStore != nil {
+		ctx := context.Background()
+		now := time.Now()
+		outRepo := pgStore.ProtocolOutcomes()
+		for _, p := range protos {
+			if err := outRepo.Record(ctx, &storage.ProtocolOutcome{
+				Epoch:     m.epoch,
+				Name:      p.Name,
+				Value:     outcomes[p.Name],
+				Pool:      p.Pool,
+				Share:     p.Share,
+				Actions:   p.Actions,
+				CreatedAt: now,
+			}); err != nil {
+				log.Warn("Failed to persist protocol outcome", "protocol", p.Name, "error", err)
+			}
+		}
+	}
+
 	m.phase = "FORECAST"
 	m.countdown = 738
 	m.epoch++
