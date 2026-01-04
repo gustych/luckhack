@@ -99,29 +99,42 @@ func main() {
 		log.Info("Using JSON file storage (DB_URL not set)")
 	}
 
-	// Initialize team registry
-	registry, err := teams.NewRegistry(teamsFile)
-	if err != nil {
-		log.Error("Could not initialize team registry", "error", err)
-		os.Exit(1)
-	}
-	teamRegistry = registry
-	log.Info("Team registry initialized", "file", teamsFile, "teams", len(registry.ListTeams()))
+    // Initialize team registry
+    registry, err := teams.NewRegistry(teamsFile)
+    if err != nil {
+        log.Error("Could not initialize team registry", "error", err)
+        os.Exit(1)
+    }
+    // Use Postgres if available
+    if pgStore != nil {
+        registry.UseStore(pgStore.Teams())
+        log.Info("Team registry using Postgres store")
+    }
+    teamRegistry = registry
+    log.Info("Team registry initialized", "file", teamsFile, "teams", len(registry.ListTeams()))
 
-	// Initialize session manager
-	manager, err := sessions.NewManager(sessionsFile)
-	if err != nil {
-		log.Error("Could not initialize session manager", "error", err)
-		os.Exit(1)
-	}
-	sessionManager = manager
-	log.Info("Session manager initialized", "file", sessionsFile)
+    // Initialize session manager
+    manager, err := sessions.NewManager(sessionsFile)
+    if err != nil {
+        log.Error("Could not initialize session manager", "error", err)
+        os.Exit(1)
+    }
+    if pgStore != nil {
+        manager.UseStore(pgStore.Sessions())
+        log.Info("Session manager using Postgres store")
+    }
+    sessionManager = manager
+    log.Info("Session manager initialized", "file", sessionsFile)
 
 	// Initialize wallet registry
 	walletReg, err := wallets.NewRegistry(walletsFile)
 	if err != nil {
 		log.Error("Could not initialize wallet registry", "error", err)
 		os.Exit(1)
+	}
+	if pgStore != nil {
+		walletReg.UseStore(pgStore.Wallets())
+		log.Info("Wallet registry using Postgres store")
 	}
 	walletRegistry = walletReg
 	log.Info("Wallet registry initialized", "file", walletsFile, "bindings", len(walletRegistry.ListAllBindings()))
@@ -131,6 +144,10 @@ func main() {
 	if err != nil {
 		log.Error("Could not initialize ledger", "error", err)
 		os.Exit(1)
+	}
+	if pgStore != nil {
+		tokenLedger.UseStore(pgStore.Ledger())
+		log.Info("Ledger using Postgres store")
 	}
 	log.Info("Ledger initialized", "file", ledgerFile, "entries", tokenLedger.Count())
 

@@ -1,6 +1,7 @@
 package wallets
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -9,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"luckhack-ssh/pkg/storage"
 
 	"github.com/charmbracelet/log"
 )
@@ -68,11 +71,12 @@ type WalletOperation struct {
 // Registry manages wallet bindings and payment verification
 type Registry struct {
 	mu              sync.RWMutex
-	bindings        map[string]*WalletBinding  // team ID -> WalletBinding
-	addressIndex    map[string]string          // wallet address -> team ID
-	operations      []*WalletOperation         // audit log
+	bindings        map[string]*WalletBinding // team ID -> WalletBinding
+	addressIndex    map[string]string         // wallet address -> team ID
+	operations      []*WalletOperation        // audit log
 	filepath        string
 	operationsLimit int // max operations to keep in memory
+	store           storage.WalletRepository
 }
 
 // NewRegistry creates a new wallet registry
@@ -83,14 +87,25 @@ func NewRegistry(filepath string) (*Registry, error) {
 		operations:      make([]*WalletOperation, 0),
 		filepath:        filepath,
 		operationsLimit: 1000, // keep last 1000 operations
+		store:           nil,
 	}
 
 	// Try to load existing bindings
-	if err := r.Load(); err != nil && !os.IsNotExist(err) {
-		return nil, fmt.Errorf("failed to load wallet bindings: %w", err)
+	if filepath != "" {
+		if err := r.Load(); err != nil && !os.IsNotExist(err) {
+			return nil, fmt.Errorf("failed to load wallet bindings: %w", err)
+		}
 	}
 
 	return r, nil
+}
+
+// UseStore switches to a storage-backed repo (disables JSON persistence).
+func (r *Registry) UseStore(store storage.WalletRepository) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.store = store
+	r.filepath = ""
 }
 
 // ValidateEVMAddress validates an Ethereum-compatible wallet address
@@ -127,6 +142,45 @@ func (r *Registry) BindWallet(teamID, teamName, walletAddress string) (*WalletBi
 
 	// Normalize address to lowercase for consistency
 	walletAddress = strings.ToLower(walletAddress)
+
+	if r.store != nil {
+		ctx := context.Background()
+
+		if existing, err := r.store.GetByWallet(ctx, walletAddress); err == nil && existing.TeamID != teamID {
+			r.logOperation(teamID, "bind", walletAddress, "failed", "wallet already bound to another team", "")
+			return nil, ErrWalletInUse
+		} else if err != nil && !errors.Is(err, storage.ErrNotFound) {
+			return nil, err
+		}
+
+		if existing, err := r.store.GetByTeamID(ctx, teamID); err == nil {
+			if strings.EqualFold(existing.Wallet, walletAddress) {
+				return nil, ErrWalletAlreadyBound
+			}
+		} else if !errors.Is(err, storage.ErrNotFound) {
+			return nil, err
+		}
+
+		binding := &WalletBinding{
+			TeamID:        teamID,
+			TeamName:      teamName,
+			WalletAddress: walletAddress,
+			PaymentStatus: PaymentUnpaid,
+			BoundAt:       time.Now(),
+		}
+
+		if err := r.store.Bind(ctx, toStorageBinding(binding)); err != nil {
+			return nil, err
+		}
+
+		r.logOperation(teamID, "bind", walletAddress, "success", "wallet bound successfully", "")
+		log.Info("Wallet bound",
+			"team_id", teamID,
+			"team_name", teamName,
+			"wallet", walletAddress,
+		)
+		return binding, nil
+	}
 
 	// Check if team already has a wallet bound
 	if existing, exists := r.bindings[teamID]; exists {
@@ -179,6 +233,17 @@ func (r *Registry) GetBinding(teamID string) (*WalletBinding, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 
+	if r.store != nil {
+		binding, err := r.store.GetByTeamID(context.Background(), teamID)
+		if err != nil {
+			if errors.Is(err, storage.ErrNotFound) {
+				return nil, ErrWalletNotFound
+			}
+			return nil, err
+		}
+		return fromStorageBinding(binding), nil
+	}
+
 	binding, exists := r.bindings[teamID]
 	if !exists {
 		return nil, ErrWalletNotFound
@@ -193,6 +258,18 @@ func (r *Registry) GetByAddress(address string) (*WalletBinding, error) {
 	defer r.mu.RUnlock()
 
 	address = strings.ToLower(address)
+
+	if r.store != nil {
+		binding, err := r.store.GetByWallet(context.Background(), address)
+		if err != nil {
+			if errors.Is(err, storage.ErrNotFound) {
+				return nil, ErrWalletNotFound
+			}
+			return nil, err
+		}
+		return fromStorageBinding(binding), nil
+	}
+
 	teamID, exists := r.addressIndex[address]
 	if !exists {
 		return nil, ErrWalletNotFound
@@ -210,6 +287,44 @@ func (r *Registry) GetByAddress(address string) (*WalletBinding, error) {
 func (r *Registry) VerifyPayment(teamID, verifiedBy string, method PaymentMethod) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+
+	if r.store != nil {
+		ctx := context.Background()
+		binding, err := r.store.GetByTeamID(ctx, teamID)
+		if err != nil {
+			if errors.Is(err, storage.ErrNotFound) {
+				return ErrWalletNotFound
+			}
+			return err
+		}
+
+		now := time.Now()
+		if err := r.store.Verify(ctx, teamID, verifiedBy); err != nil {
+			return err
+		}
+
+		r.logOperation(teamID, "verify", binding.Wallet, "success",
+			fmt.Sprintf("payment verified by %s via %s", verifiedBy, method), "")
+
+		log.Info("Payment verified",
+			"team_id", teamID,
+			"wallet", binding.Wallet,
+			"verified_by", verifiedBy,
+			"method", method,
+		)
+
+		// Keep in-memory mirror updated for callers that rely on it.
+		r.bindings[teamID] = &WalletBinding{
+			TeamID:            teamID,
+			TeamName:          "",
+			WalletAddress:     binding.Wallet,
+			PaymentStatus:     PaymentVerified,
+			PaymentMethod:     method,
+			PaymentVerifiedAt: &now,
+			VerifiedBy:        verifiedBy,
+		}
+		return nil
+	}
 
 	binding, exists := r.bindings[teamID]
 	if !exists {
@@ -244,6 +359,21 @@ func (r *Registry) CheckPaymentStatus(teamID string) (PaymentStatus, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
+	if r.store != nil {
+		binding, err := r.store.GetByTeamID(context.Background(), teamID)
+		if err != nil {
+			if errors.Is(err, storage.ErrNotFound) {
+				return PaymentUnpaid, ErrWalletNotFound
+			}
+			return PaymentUnpaid, err
+		}
+
+		r.logOperation(teamID, "check", binding.Wallet, "success",
+			fmt.Sprintf("payment status: %s", binding.Status), "")
+
+		return PaymentStatus(binding.Status), nil
+	}
+
 	binding, exists := r.bindings[teamID]
 	if !exists {
 		return PaymentUnpaid, ErrWalletNotFound
@@ -265,6 +395,19 @@ func (r *Registry) MarkPaymentPending(teamID string, method PaymentMethod, ref s
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
+	if r.store != nil {
+		ctx := context.Background()
+		if err := r.store.MarkPending(ctx, teamID, string(method), ref); err != nil {
+			if errors.Is(err, storage.ErrNotFound) {
+				return ErrWalletNotFound
+			}
+			return err
+		}
+
+		r.logOperation(teamID, "payment_pending", "", "success", "payment quote issued", "")
+		return nil
+	}
+
 	binding, exists := r.bindings[teamID]
 	if !exists {
 		return ErrWalletNotFound
@@ -283,6 +426,14 @@ func (r *Registry) MarkPaymentPending(teamID string, method PaymentMethod, ref s
 
 // IsPaymentVerified checks if a team has verified payment
 func (r *Registry) IsPaymentVerified(teamID string) bool {
+	if r.store != nil {
+		binding, err := r.store.GetByTeamID(context.Background(), teamID)
+		if err != nil {
+			return false
+		}
+		return binding.Status == string(PaymentVerified)
+	}
+
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 
@@ -296,6 +447,18 @@ func (r *Registry) IsPaymentVerified(teamID string) bool {
 
 // ListPendingPayments returns all teams with unpaid or pending status
 func (r *Registry) ListPendingPayments() []*WalletBinding {
+	if r.store != nil {
+		list, err := r.store.ListPending(context.Background())
+		if err != nil {
+			return []*WalletBinding{}
+		}
+		bindings := make([]*WalletBinding, 0, len(list))
+		for _, b := range list {
+			bindings = append(bindings, fromStorageBinding(b))
+		}
+		return bindings
+	}
+
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 
@@ -311,6 +474,18 @@ func (r *Registry) ListPendingPayments() []*WalletBinding {
 
 // ListAllBindings returns all wallet bindings
 func (r *Registry) ListAllBindings() []*WalletBinding {
+	if r.store != nil {
+		list, err := r.store.ListAll(context.Background())
+		if err != nil {
+			return []*WalletBinding{}
+		}
+		bindings := make([]*WalletBinding, 0, len(list))
+		for _, b := range list {
+			bindings = append(bindings, fromStorageBinding(b))
+		}
+		return bindings
+	}
+
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 
@@ -324,6 +499,18 @@ func (r *Registry) ListAllBindings() []*WalletBinding {
 
 // GetOperations returns recent wallet operations for a team
 func (r *Registry) GetOperations(teamID string, limit int) []*WalletOperation {
+	if r.store != nil {
+		ops, err := r.store.GetOperations(context.Background(), teamID, limit)
+		if err != nil {
+			return []*WalletOperation{}
+		}
+		converted := make([]*WalletOperation, 0, len(ops))
+		for _, op := range ops {
+			converted = append(converted, fromStorageOperation(op))
+		}
+		return converted
+	}
+
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 
@@ -354,6 +541,11 @@ func (r *Registry) logOperation(teamID, operation, walletAddress, status, messag
 		IPAddress:     ipAddress,
 	}
 
+	if r.store != nil {
+		_ = r.store.LogOperation(context.Background(), toStorageOperation(op))
+		return
+	}
+
 	r.operations = append(r.operations, op)
 
 	// Trim operations if exceeding limit
@@ -364,6 +556,10 @@ func (r *Registry) logOperation(teamID, operation, walletAddress, status, messag
 
 // Load reads wallet bindings from the JSON file
 func (r *Registry) Load() error {
+	if r.filepath == "" || r.store != nil {
+		return nil
+	}
+
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
@@ -413,6 +609,10 @@ func (r *Registry) Save() error {
 
 // saveUnlocked saves without acquiring the lock (caller must hold lock)
 func (r *Registry) saveUnlocked() error {
+	if r.store != nil || r.filepath == "" {
+		return nil
+	}
+
 	bindings := make([]*WalletBinding, 0, len(r.bindings))
 	for _, binding := range r.bindings {
 		bindings = append(bindings, binding)
@@ -436,4 +636,65 @@ func (r *Registry) saveUnlocked() error {
 	}
 
 	return nil
+}
+
+// toStorageBinding converts a domain binding to a storage binding.
+func toStorageBinding(b *WalletBinding) *storage.WalletBinding {
+	return &storage.WalletBinding{
+		TeamID:     b.TeamID,
+		Wallet:     strings.ToLower(b.WalletAddress),
+		Status:     string(b.PaymentStatus),
+		Method:     string(b.PaymentMethod),
+		Reference:  b.PaymentReference,
+		BoundAt:    b.BoundAt,
+		VerifiedAt: b.PaymentVerifiedAt,
+		VerifiedBy: b.VerifiedBy,
+	}
+}
+
+// fromStorageBinding converts a storage binding to a domain binding.
+func fromStorageBinding(b *storage.WalletBinding) *WalletBinding {
+	status := PaymentStatus(b.Status)
+	if status == "" {
+		status = PaymentUnpaid
+	}
+	return &WalletBinding{
+		TeamID:            b.TeamID,
+		TeamName:          "",
+		WalletAddress:     strings.ToLower(b.Wallet),
+		PaymentStatus:     status,
+		PaymentReference:  b.Reference,
+		PaymentMethod:     PaymentMethod(b.Method),
+		BoundAt:           b.BoundAt,
+		PaymentVerifiedAt: b.VerifiedAt,
+		VerifiedBy:        b.VerifiedBy,
+	}
+}
+
+// toStorageOperation converts an audit log entry to storage.
+func toStorageOperation(op *WalletOperation) *storage.WalletOperation {
+	return &storage.WalletOperation{
+		ID:            op.ID,
+		TeamID:        op.TeamID,
+		Operation:     op.Operation,
+		WalletAddress: op.WalletAddress,
+		Status:        op.Status,
+		Message:       op.Message,
+		IPAddress:     op.IPAddress,
+		CreatedAt:     op.Timestamp,
+	}
+}
+
+// fromStorageOperation converts a storage audit entry to the domain type.
+func fromStorageOperation(op *storage.WalletOperation) *WalletOperation {
+	return &WalletOperation{
+		ID:            op.ID,
+		TeamID:        op.TeamID,
+		Operation:     op.Operation,
+		WalletAddress: op.WalletAddress,
+		Status:        op.Status,
+		Message:       op.Message,
+		IPAddress:     op.IPAddress,
+		Timestamp:     op.CreatedAt,
+	}
 }

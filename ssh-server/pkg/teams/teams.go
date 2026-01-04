@@ -3,6 +3,7 @@ package teams
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -39,8 +40,8 @@ type Team struct {
 // Registry manages team storage and retrieval
 type Registry struct {
 	mu       sync.RWMutex
-	teams    map[string]*Team      // ID -> Team
-	keyIndex map[string]string     // SSH key fingerprint -> Team ID
+	teams    map[string]*Team  // ID -> Team
+	keyIndex map[string]string // SSH key fingerprint -> Team ID
 	filepath string
 	store    storage.TeamRepository
 }
@@ -65,6 +66,14 @@ func NewRegistry(filepath string) (*Registry, error) {
 	}
 
 	return r, nil
+}
+
+// UseStore switches the registry to a storage-backed repository (disables JSON persistence).
+func (r *Registry) UseStore(store storage.TeamRepository) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.store = store
+	r.filepath = ""
 }
 
 // Load reads teams from the JSON file
@@ -225,7 +234,7 @@ func (r *Registry) GetBySSHKey(publicKey ssh.PublicKey) (*Team, error) {
 		fp := hashKey(string(xssh.MarshalAuthorizedKey(publicKey)))
 		team, err := r.store.GetBySSHKeyFingerprint(context.Background(), fp)
 		if err == nil {
-			return team, nil
+			return fromStorageTeam(team), nil
 		}
 	}
 
@@ -335,6 +344,30 @@ func generateID() (string, error) {
 
 // hashKey creates a consistent hash/fingerprint of an SSH key
 func hashKey(key string) string {
-	// Simple hash for now - in production you'd use the actual SSH key fingerprint
-	return fmt.Sprintf("%x", key)
+	sum := sha256.Sum256([]byte(key))
+	return fmt.Sprintf("%x", sum[:])
+}
+
+// toStorageTeam converts a domain Team to a storage Team
+func toStorageTeam(team *Team, fingerprint string) *storage.Team {
+	return &storage.Team{
+		ID:            team.ID,
+		Name:          team.Name,
+		Email:         team.Email,
+		SSHPublicKeys: team.SSHPublicKeys,
+		CreatedAt:     team.CreatedAt,
+		Status:        team.Status,
+	}
+}
+
+// fromStorageTeam converts a storage Team to a domain Team
+func fromStorageTeam(team *storage.Team) *Team {
+	return &Team{
+		ID:            team.ID,
+		Name:          team.Name,
+		Email:         team.Email,
+		SSHPublicKeys: team.SSHPublicKeys,
+		CreatedAt:     team.CreatedAt,
+		Status:        team.Status,
+	}
 }

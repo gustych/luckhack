@@ -57,24 +57,26 @@ func (s *Session) UpdateActivity() {
 
 // Manager handles session storage and lifecycle
 type Manager struct {
-	mu           sync.RWMutex
-	sessions     map[string]*Session // session ID -> Session
-	tokenIndex   map[string]string   // token -> session ID
-	teamSessions map[string][]string // team ID -> session IDs
-	filepath     string
-	stopCleanup  chan struct{}
-	store        storage.SessionRepository
+	mu             sync.RWMutex
+	sessions       map[string]*Session // session ID -> Session
+	tokenIndex     map[string]string   // token -> session ID
+	teamSessions   map[string][]string // team ID -> session IDs
+	filepath       string
+	stopCleanup    chan struct{}
+	cleanupStarted bool
+	store          storage.SessionRepository
 }
 
 // NewManager creates a new session manager
 func NewManager(filepath string) (*Manager, error) {
 	m := &Manager{
-		sessions:     make(map[string]*Session),
-		tokenIndex:   make(map[string]string),
-		teamSessions: make(map[string][]string),
-		filepath:     filepath,
-		stopCleanup:  make(chan struct{}),
-		store:        nil,
+		sessions:       make(map[string]*Session),
+		tokenIndex:     make(map[string]string),
+		teamSessions:   make(map[string][]string),
+		filepath:       filepath,
+		stopCleanup:    make(chan struct{}),
+		cleanupStarted: false,
+		store:          nil,
 	}
 
 	if filepath == "" {
@@ -88,8 +90,25 @@ func NewManager(filepath string) (*Manager, error) {
 
 	// Start background cleanup
 	go m.cleanupExpiredSessions()
+	m.cleanupStarted = true
 
 	return m, nil
+}
+
+// UseStore switches the manager to a storage-backed repository (disables JSON persistence).
+func (m *Manager) UseStore(store storage.SessionRepository) {
+	m.mu.Lock()
+	m.store = store
+	m.filepath = ""
+	m.sessions = make(map[string]*Session)
+	m.tokenIndex = make(map[string]string)
+	m.teamSessions = make(map[string][]string)
+	alreadyStarted := m.cleanupStarted
+	if !alreadyStarted {
+		m.cleanupStarted = true
+		go m.cleanupExpiredSessions()
+	}
+	m.mu.Unlock()
 }
 
 // CreateSession creates a new session for a team
@@ -175,6 +194,29 @@ func (m *Manager) ValidateToken(token string) (*Session, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
+	if m.store != nil {
+		ctx := context.Background()
+		s, err := m.store.GetByToken(ctx, token)
+		if err != nil {
+			if errors.Is(err, storage.ErrNotFound) {
+				return nil, ErrInvalidToken
+			}
+			return nil, err
+		}
+
+		session := fromStorageSession(s)
+		if session.IsExpired() {
+			_ = m.store.UpdateStatus(ctx, session.ID, "expired")
+			return nil, ErrSessionExpired
+		}
+
+		session.UpdateActivity()
+		if err := m.store.UpdateActivity(ctx, session.ID, session.LastActivity, session.ExpiresAt); err != nil {
+			return nil, err
+		}
+		return session, nil
+	}
+
 	sessionID, exists := m.tokenIndex[token]
 	if !exists {
 		return nil, ErrInvalidToken
@@ -206,6 +248,9 @@ func (m *Manager) GetByToken(token string) (*Session, error) {
 	if m.store != nil {
 		s, err := m.store.GetByToken(context.Background(), token)
 		if err != nil {
+			if errors.Is(err, storage.ErrNotFound) {
+				return nil, ErrInvalidToken
+			}
 			return nil, err
 		}
 		return fromStorageSession(s), nil
@@ -232,6 +277,9 @@ func (m *Manager) GetByID(id string) (*Session, error) {
 	if m.store != nil {
 		s, err := m.store.GetByID(context.Background(), id)
 		if err != nil {
+			if errors.Is(err, storage.ErrNotFound) {
+				return nil, ErrSessionNotFound
+			}
 			return nil, err
 		}
 		return fromStorageSession(s), nil
@@ -249,6 +297,18 @@ func (m *Manager) GetByID(id string) (*Session, error) {
 func (m *Manager) ListTeamSessions(teamID string) []*Session {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
+
+	if m.store != nil {
+		list, err := m.store.ListByTeam(context.Background(), teamID)
+		if err != nil {
+			return []*Session{}
+		}
+		sessions := make([]*Session, 0, len(list))
+		for i := len(list) - 1; i >= 0; i-- { // ensure oldest first
+			sessions = append(sessions, fromStorageSession(list[i]))
+		}
+		return sessions
+	}
 
 	sessionIDs, exists := m.teamSessions[teamID]
 	if !exists {
@@ -269,6 +329,28 @@ func (m *Manager) ListTeamSessions(teamID string) []*Session {
 func (m *Manager) LogoutSession(token string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+
+	if m.store != nil {
+		ctx := context.Background()
+		s, err := m.store.GetByToken(ctx, token)
+		if err != nil {
+			if errors.Is(err, storage.ErrNotFound) {
+				return ErrInvalidToken
+			}
+			return err
+		}
+		now := time.Now()
+		if err := m.store.UpdateStatus(ctx, s.ID, "logged_out"); err != nil {
+			return err
+		}
+		_ = m.store.UpdateActivity(ctx, s.ID, now, now)
+
+		log.Info("Session logged out",
+			"session_id", s.ID,
+			"team_id", s.TeamID,
+		)
+		return nil
+	}
 
 	sessionID, exists := m.tokenIndex[token]
 	if !exists {
@@ -299,6 +381,32 @@ func (m *Manager) LogoutSession(token string) error {
 func (m *Manager) ExtendSession(token string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+
+	if m.store != nil {
+		ctx := context.Background()
+		s, err := m.store.GetByToken(ctx, token)
+		if err != nil {
+			if errors.Is(err, storage.ErrNotFound) {
+				return ErrInvalidToken
+			}
+			return err
+		}
+		if time.Now().After(s.ExpiresAt) || s.Status != "active" {
+			_ = m.store.UpdateStatus(ctx, s.ID, "expired")
+			return ErrSessionExpired
+		}
+		now := time.Now()
+		expires := now.Add(SessionTimeout)
+		if err := m.store.UpdateActivity(ctx, s.ID, now, expires); err != nil {
+			return err
+		}
+		log.Info("Session extended",
+			"session_id", s.ID,
+			"team_id", s.TeamID,
+			"new_expires_at", expires.Format(time.RFC3339),
+		)
+		return nil
+	}
 
 	sessionID, exists := m.tokenIndex[token]
 	if !exists {
@@ -338,6 +446,17 @@ func (m *Manager) cleanupExpiredSessions() {
 		select {
 		case <-ticker.C:
 			m.mu.Lock()
+			if m.store != nil {
+				m.mu.Unlock()
+				ctx := context.Background()
+				deleted, err := m.store.DeleteExpired(ctx)
+				if err != nil {
+					log.Warn("Failed to clean expired sessions from store", "error", err)
+				} else if deleted > 0 {
+					log.Info("Cleaned up expired sessions (store)", "count", deleted, "time", time.Now().Format(time.RFC3339))
+				}
+				continue
+			}
 
 			now := time.Now()
 			cleaned := 0
@@ -465,4 +584,34 @@ func generateToken() (string, error) {
 		return "", err
 	}
 	return hex.EncodeToString(bytes), nil
+}
+
+// toStorageSession converts a domain Session to a storage Session
+func toStorageSession(session *Session) *storage.Session {
+	return &storage.Session{
+		ID:           session.ID,
+		TeamID:       session.TeamID,
+		Token:        session.Token,
+		IP:           session.IPAddress,
+		CreatedAt:    session.CreatedAt,
+		LastActivity: session.LastActivity,
+		ExpiresAt:    session.ExpiresAt,
+		Status:       session.Status,
+	}
+}
+
+// fromStorageSession converts a storage Session to a domain Session
+// Note: TeamName is not stored in the database and must be populated separately if needed
+func fromStorageSession(session *storage.Session) *Session {
+	return &Session{
+		ID:           session.ID,
+		TeamID:       session.TeamID,
+		TeamName:     "", // Not stored in DB; populate separately if needed
+		Token:        session.Token,
+		IPAddress:    session.IP,
+		CreatedAt:    session.CreatedAt,
+		LastActivity: session.LastActivity,
+		ExpiresAt:    session.ExpiresAt,
+		Status:       session.Status,
+	}
 }

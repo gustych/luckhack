@@ -1,6 +1,7 @@
 package ledger
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -9,6 +10,8 @@ import (
 	"os"
 	"sync"
 	"time"
+
+	"luckhack-ssh/pkg/storage"
 )
 
 // Token represents either AT (Access Token) or MT (Merit Token).
@@ -50,6 +53,7 @@ type Registry struct {
 	entries  []Entry
 	balances map[string]Balance // teamID -> balance
 	filepath string
+	store    storage.LedgerRepository
 }
 
 // NewRegistry loads an on-disk ledger or initializes an empty one.
@@ -58,6 +62,7 @@ func NewRegistry(filepath string) (*Registry, error) {
 		entries:  make([]Entry, 0),
 		balances: make(map[string]Balance),
 		filepath: filepath,
+		store:    nil,
 	}
 
 	if err := r.Load(); err != nil {
@@ -70,8 +75,22 @@ func NewRegistry(filepath string) (*Registry, error) {
 	return r, nil
 }
 
+// UseStore switches the ledger to a storage-backed repository (disables JSON persistence).
+func (r *Registry) UseStore(store storage.LedgerRepository) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.store = store
+	r.filepath = ""
+	r.entries = nil
+	r.balances = make(map[string]Balance)
+}
+
 // Load reads the ledger file and rebuilds balances.
 func (r *Registry) Load() error {
+	if r.filepath == "" || r.store != nil {
+		return nil
+	}
+
 	data, err := os.ReadFile(r.filepath)
 	if err != nil {
 		return err
@@ -106,6 +125,10 @@ func (r *Registry) Load() error {
 
 // saveUnlocked writes the full entry list to disk. Caller must hold a lock.
 func (r *Registry) saveUnlocked() error {
+	if r.store != nil || r.filepath == "" {
+		return nil
+	}
+
 	data, err := json.MarshalIndent(r.entries, "", "  ")
 	if err != nil {
 		return fmt.Errorf("failed to marshal ledger: %w", err)
@@ -120,6 +143,58 @@ func (r *Registry) saveUnlocked() error {
 
 // EnsureTeamBalance seeds a team with starting balances if missing.
 func (r *Registry) EnsureTeamBalance(teamID string, seed Balance, reason string) (Balance, bool, error) {
+	if r.store != nil {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+
+		ctx := context.Background()
+		existing, err := r.store.ListByTeam(ctx, teamID, 1)
+		if err != nil {
+			return Balance{}, false, err
+		}
+		if len(existing) > 0 {
+			last := existing[0]
+			return Balance{AT: last.BalanceAT, MT: last.BalanceMT}, false, nil
+		}
+
+		now := time.Now()
+		bal := Balance{}
+
+		if seed.AT != 0 {
+			bal.AT = seed.AT
+			entry := Entry{
+				ID:        randomID(),
+				TeamID:    teamID,
+				Token:     TokenAT,
+				Delta:     seed.AT,
+				Balance:   Balance{AT: bal.AT, MT: bal.MT},
+				Reason:    reason,
+				CreatedAt: now,
+			}
+			if err := r.store.Append(ctx, toStorageEntry(entry)); err != nil {
+				return Balance{}, false, err
+			}
+		}
+
+		if seed.MT != 0 {
+			bal.MT = seed.MT
+			entry := Entry{
+				ID:        randomID(),
+				TeamID:    teamID,
+				Token:     TokenMT,
+				Delta:     seed.MT,
+				Balance:   Balance{AT: bal.AT, MT: bal.MT},
+				Reason:    reason,
+				CreatedAt: now,
+			}
+			if err := r.store.Append(ctx, toStorageEntry(entry)); err != nil {
+				return Balance{}, false, err
+			}
+		}
+
+		return bal, true, nil
+	}
+
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
@@ -167,6 +242,14 @@ func (r *Registry) EnsureTeamBalance(teamID string, seed Balance, reason string)
 
 // GetBalance returns the current AT/MT balance for a team.
 func (r *Registry) GetBalance(teamID string) Balance {
+	if r.store != nil {
+		at, mt, err := r.store.GetBalance(context.Background(), teamID)
+		if err != nil {
+			return Balance{}
+		}
+		return Balance{AT: at, MT: mt}
+	}
+
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	return r.balances[teamID]
@@ -184,6 +267,50 @@ func (r *Registry) Debit(teamID string, token Token, amount int, reason, ref str
 
 // applyDelta changes balance and writes an entry atomically.
 func (r *Registry) applyDelta(teamID string, token Token, delta int, reason, ref string) (Entry, error) {
+	if r.store != nil {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+
+		ctx := context.Background()
+		at, mt, err := r.store.GetBalance(ctx, teamID)
+		if err != nil {
+			return Entry{}, err
+		}
+
+		bal := Balance{AT: at, MT: mt}
+
+		switch token {
+		case TokenAT:
+			if bal.AT+delta < 0 {
+				return Entry{}, ErrInsufficientBalance
+			}
+			bal.AT += delta
+		case TokenMT:
+			if bal.MT+delta < 0 {
+				return Entry{}, ErrInsufficientBalance
+			}
+			bal.MT += delta
+		default:
+			return Entry{}, ErrUnknownToken
+		}
+
+		entry := Entry{
+			ID:        randomID(),
+			TeamID:    teamID,
+			Token:     token,
+			Delta:     delta,
+			Balance:   bal,
+			Reason:    reason,
+			Ref:       ref,
+			CreatedAt: time.Now(),
+		}
+
+		if err := r.store.Append(ctx, toStorageEntry(entry)); err != nil {
+			return Entry{}, err
+		}
+		return entry, nil
+	}
+
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
@@ -227,6 +354,18 @@ func (r *Registry) applyDelta(teamID string, token Token, delta int, reason, ref
 
 // EntriesForTeam returns the most recent N entries for a team (newest last).
 func (r *Registry) EntriesForTeam(teamID string, limit int) []Entry {
+	if r.store != nil {
+		list, err := r.store.ListByTeam(context.Background(), teamID, limit)
+		if err != nil {
+			return []Entry{}
+		}
+		entries := make([]Entry, 0, len(list))
+		for i := len(list) - 1; i >= 0; i-- {
+			entries = append(entries, fromStorageEntry(list[i]))
+		}
+		return entries
+	}
+
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 
@@ -246,6 +385,18 @@ func (r *Registry) EntriesForTeam(teamID string, limit int) []Entry {
 
 // ExportAll returns a copy of the full ledger (for admin audit/export).
 func (r *Registry) ExportAll() []Entry {
+	if r.store != nil {
+		list, err := r.store.ExportAll(context.Background())
+		if err != nil {
+			return []Entry{}
+		}
+		entries := make([]Entry, 0, len(list))
+		for _, e := range list {
+			entries = append(entries, fromStorageEntry(e))
+		}
+		return entries
+	}
+
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 
@@ -256,9 +407,46 @@ func (r *Registry) ExportAll() []Entry {
 
 // Count returns the total number of entries recorded.
 func (r *Registry) Count() int {
+	if r.store != nil {
+		list, err := r.store.ExportAll(context.Background())
+		if err != nil {
+			return 0
+		}
+		return len(list)
+	}
+
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	return len(r.entries)
+}
+
+// toStorageEntry converts a domain ledger entry to a storage entry.
+func toStorageEntry(e Entry) *storage.LedgerEntry {
+	return &storage.LedgerEntry{
+		ID:        e.ID,
+		TeamID:    e.TeamID,
+		Token:     string(e.Token),
+		Delta:     e.Delta,
+		BalanceAT: e.Balance.AT,
+		BalanceMT: e.Balance.MT,
+		Reason:    e.Reason,
+		Ref:       e.Ref,
+		CreatedAt: e.CreatedAt,
+	}
+}
+
+// fromStorageEntry converts a storage entry to a domain ledger entry.
+func fromStorageEntry(e *storage.LedgerEntry) Entry {
+	return Entry{
+		ID:        e.ID,
+		TeamID:    e.TeamID,
+		Token:     Token(e.Token),
+		Delta:     e.Delta,
+		Balance:   Balance{AT: e.BalanceAT, MT: e.BalanceMT},
+		Reason:    e.Reason,
+		Ref:       e.Ref,
+		CreatedAt: e.CreatedAt,
+	}
 }
 
 func randomID() string {
