@@ -1133,11 +1133,16 @@ func (m *model) executeCommand(cmd string) {
 
 	cmdName := parts[0]
 	if m.cmdRegistry != nil {
+		flags := make(map[string]string)
 		argStart := 1
 		if len(parts) > 1 && !strings.HasPrefix(parts[1], "--") {
-			argStart = 2 // skip subcommand token like "submit"
+			// Treat next token as subcommand
+			flags["_sub"] = parts[1]
+			argStart = 2
 		}
-		flags := parseFlagMap(parts[argStart:])
+		for k, v := range parseFlagMap(parts[argStart:]) {
+			flags[k] = v
+		}
 		ctx := commands.Context{
 			TeamID:    m.teamID,
 			SessionID: m.sessionID,
@@ -1163,14 +1168,6 @@ func (m *model) executeCommand(cmd string) {
 	switch parts[0] {
 	case "forecast":
 		m.handleForecast(parts)
-	case "market":
-		m.handleMarket(parts)
-	case "act":
-		m.handleAct(parts)
-	case "duels":
-		m.handleDuels(parts)
-	case "bounties":
-		m.handleBounties(parts)
 	case "settle":
 		m.settleEpoch("manual")
 	case "team":
@@ -1179,12 +1176,6 @@ func (m *model) executeCommand(cmd string) {
 		m.handleGlossary(parts)
 	case "session":
 		m.handleSession(parts)
-	case "wallet":
-		m.handleWallet(parts)
-	case "payment":
-		m.handlePayment(parts)
-	case "ledger":
-		m.handleLedger(parts)
 	case "admin":
 		m.handleAdmin(parts)
 	case "view", "open":
