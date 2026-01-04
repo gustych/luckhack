@@ -28,15 +28,15 @@ LuckHack has completed its security foundation with team registration, session m
 | Wallet Binding | Complete | 417 | EVM validation, payment status, audit trail |
 | Input Validation | Complete | 546 | Injection protection, rate limiting, length checks |
 | Command Autocomplete | Complete | ~200 | TAB completion, fuzzy suggestions, flag hints (now env-tunable) |
-| Postgres Wiring | Partial | 400+ | Teams/sessions/wallets/ledger use DB when DB_URL is set; JSON fallback remains |
+| Postgres Wiring | Partial | 400+ | Teams/sessions/wallets/ledger/outcomes/actions use DB when DB_URL is set; JSON fallback remains |
 
 ### NOT Implemented (Critical Gaps)
 
 | Component | Impact | Current State |
 |-----------|--------|---------------|
-| Protocol Simulators | BLOCKING | Deterministic placeholders now respond to aggregated actions (act affects outcomes); still simple |
-| Scoring Engine | BLOCKING | Log-likelihood + risk/cost penalties; needs real protocol state + DB persistence |
-| Epoch Settlement | BLOCKING | Auto/manual settle uses deterministic simulators; resets per-epoch state; needs DB persistence and leaderboard integration |
+| Protocol Simulators | BLOCKING | Deterministic, action-aware placeholders; still need real protocol state (depth/liquidity/latency) and per-team effects |
+| Scoring Engine | BLOCKING | Log-likelihood + risk/cost penalties; needs real protocol state + leaderboard/DB backfill of scores |
+| Epoch Settlement | BLOCKING | Persists protocol outcomes and action audits; needs leaderboard updates, prize calc, and dispute/replay story |
 | Token Economy | HIGH | AT/MT ledger wired to DB; auctions stub, bounties manager stub, duel queue stub; scoring still missing |
 | Database | MEDIUM | Store layer present; needs schema/migrations + wallet op audit tables + backups |
 | Payment Integration | MEDIUM | Manual + stub ETH quotes, chain monitor stub (no RPC) |
