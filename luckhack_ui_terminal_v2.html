@@ -893,6 +893,21 @@
                 </thead>
                 <tbody id="logRows"></tbody>
               </table>
+              <div class="hint" style="margin-top: 10px">
+                Token ledger: <span class="kbd">ledger</span> • <span class="kbd">ledger export</span>
+              </div>
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>ts</th>
+                    <th>token</th>
+                    <th>Δ</th>
+                    <th>balance</th>
+                    <th>reason</th>
+                  </tr>
+                </thead>
+                <tbody id="ledgerRows"></tbody>
+              </table>
             </div>
           </div>
 
@@ -989,12 +1004,16 @@
       const broadcastStatusEl = document.getElementById("broadcastStatus");
       const phaseBannerEl = document.getElementById("phaseBanner");
       const glossaryOutputEl = document.getElementById("output");
+      const ledgerRowsEl = document.getElementById("ledgerRows");
 
       let auditLog = [];
       let history = [];
       let historyIndex = -1;
       let pendingPlan = null;
       let currentView = "arena";
+      let balanceAT = 75;
+      let balanceMT = 120;
+      let ledgerEntries = [];
 
       const commandCatalog = [
         "forecast submit --protocol DriftSwap --ev 180 --sd 95",
@@ -1286,6 +1305,24 @@
         out("act", msg, "ok");
       }
 
+      function addLedger(token, delta, reason) {
+        const ts = now();
+        const balance = token === "AT" ? balanceAT : balanceMT;
+        ledgerEntries.push({ ts, token, delta, balance, reason });
+        refreshLedgerTable();
+      }
+
+      function refreshLedgerTable() {
+        if (!ledgerRowsEl) return;
+        ledgerRowsEl.innerHTML = "";
+        const last = ledgerEntries.slice(-8);
+        for (const entry of last) {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `<td>${entry.ts.split(" ")[1] || entry.ts}</td><td>${entry.token}</td><td>${entry.delta}</td><td>${entry.balance}</td><td>${escapeHtml(entry.reason || "")}</td>`;
+          ledgerRowsEl.appendChild(tr);
+        }
+      }
+
       function setView(key) {
         navButtons.forEach((b) => b.setAttribute("aria-current", b.dataset.view === key ? "page" : "false"));
         views.forEach((v, k) => (v.style.display = k === key ? "block" : "none"));
@@ -1493,10 +1530,11 @@
         return { rank, total: rows.length || null };
       }
 
-      function applySpendMT(amount) {
-        const current = n(mtEl.textContent) ?? 0;
-        setNum(mtEl, Math.max(0, current - amount));
+      function applySpendMT(amount, reason = "spend") {
+        balanceMT = Math.max(0, (balanceMT ?? 0) - amount);
+        setNum(mtEl, balanceMT);
         flash(mtEl);
+        addLedger("MT", -amount, reason);
       }
 
       function applySpendGas(amount) {
@@ -1504,6 +1542,13 @@
         const next = Math.max(0, current - amount);
         gasEl.textContent = next.toFixed(3);
         flash(gasEl);
+      }
+
+      function applySpendAT(amount, reason = "spend") {
+        balanceAT = Math.max(0, (balanceAT ?? 0) - amount);
+        setNum(atEl, balanceAT);
+        flash(atEl);
+        addLedger("AT", -amount, reason);
       }
 
       function setForecast(protocol, ev, sd) {
@@ -1591,18 +1636,18 @@
           const bid = n(getFlag(trimmed, "--bid"));
           if (item && bid !== null) {
             setMarketBid(item, bid);
-            applySpendMT(5);
+            applySpendMT(5, `market ${item}`);
             logAction("market bid", { item, bid: `${bid} MT`, cost: "5 MT" });
           }
         }
 
         if (head === "shop" && parts[1] === "buy") {
-          applySpendMT(5);
+          applySpendMT(5, "shop buy");
           logAction("shop buy", { cost: "5 MT" });
         }
 
         if (head === "duels" && parts[1] === "queue") {
-          applySpendMT(10);
+          applySpendMT(10, "duels queue");
           setDuelQueued("queued (matchmaking)");
           logAction("duels queue", { entry: "10 MT", status: "queued" });
         }
@@ -1643,6 +1688,25 @@
 
         if (head === "logs" && parts[1] === "export") {
           exportAuditLog();
+        }
+
+        if (head === "ledger") {
+          if (parts[1] === "export") {
+            const blob = new Blob([JSON.stringify(ledgerEntries, null, 2)], { type: "application/json" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = "ledger.json";
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+            out("ok", "exported ledger (download)", "ok");
+            return;
+          }
+          refreshLedgerTable();
+          out("ok", "ledger refreshed", "ok");
+          return;
         }
 
         if (head === "screen" && parts[1] === "onboarding") {
@@ -1948,6 +2012,10 @@
       if (demoMode) {
         out("sys", "DEMO MODE: fast epochs, AI opponents, payment disabled", "warn");
       }
+      balanceAT = n(atEl.textContent) ?? balanceAT;
+      balanceMT = n(mtEl.textContent) ?? balanceMT;
+      addLedger("AT", 0, "seed");
+      addLedger("MT", 0, "seed");
       renderProtocolMetrics();
       recomputeLeaderboard();
       refreshLogTable();
