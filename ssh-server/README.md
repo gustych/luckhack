@@ -43,6 +43,17 @@ docker build -t luckhack-ssh .
 docker run -p 2222:2222 -v $(pwd)/teams.json:/app/teams.json luckhack-ssh
 ```
 
+### Optional: Use Postgres instead of JSON
+
+1) Create a database and set `DB_URL` (or `DATABASE_URL`) with permissions to create tables.  
+2) Run migrations:
+```bash
+cd ssh-server
+make migrate
+```
+This applies `db/schema.sql` (teams, sessions, wallets, ledger, bounties, duels, protocol_outcomes).  
+3) Start the server with `DB_URL` set; registries will use Postgres automatically.
+
 ### 3. Connect via SSH
 
 ```bash
@@ -127,6 +138,16 @@ This will:
 2. Verify teams.json creation
 3. Test duplicate key rejection
 4. Validate team data structure
+
+### Database health check and migrations
+
+Set `DB_URL` (or `DATABASE_URL`) and run:
+```bash
+cd ssh-server
+make db-ready      # psql SELECT 1 probe
+make migrate       # apply db/schema.sql
+```
+Use `make db-auto-migrate` to run the probe and migrations together.
 
 ## Next Steps
 

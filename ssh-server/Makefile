@@ -17,7 +17,7 @@ migrate:
 ifndef DB_URL
 	$(error DB_URL or DATABASE_URL is not set)
 endif
-	psql "$(DB_URL)" -f schema.sql
+	psql "$(DB_URL)" -f db/schema.sql
 	@echo "Migration complete"
 
 # Check if database is ready
@@ -26,6 +26,8 @@ ifndef DB_URL
 	$(error DB_URL or DATABASE_URL is not set)
 endif
 	@psql "$(DB_URL)" -c "SELECT 1" > /dev/null 2>&1 && echo "Database is ready" || echo "Database not ready"
+
+db-auto-migrate: db-ready migrate
 
 clean:
 	rm -rf bin/
