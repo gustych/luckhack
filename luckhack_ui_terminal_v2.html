@@ -1437,6 +1437,9 @@
           const res = await fetch("overlay.json", { cache: "no-store" });
           if (!res.ok) return renderBroadcast();
           const data = await res.json();
+          if (data?.topline) {
+            document.title = `LuckHack TUI — ${data.topline}`;
+          }
           if (data?.feeds?.length) {
             const primary = data.feeds.find((f) => f.status === "on air") || data.feeds[0];
             overlayState.feed = primary?.id || overlayState.feed;
@@ -1444,6 +1447,13 @@
             overlayState.status = primary?.status || overlayState.status;
           }
           if (data?.casters) overlayState.casters = data.casters;
+          if (data?.leaderboard_top5?.length) {
+            const you = data.leaderboard_top5.find((t) => t.team === "you");
+            if (you) {
+              demoState.score = you.combined;
+              demoState.mt = you.mt;
+            }
+          }
           renderBroadcast();
         } catch (err) {
           renderBroadcast();
