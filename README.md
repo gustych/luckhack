@@ -28,4 +28,7 @@
 - Visceral stakes are implemented conceptually as:
   - **fixed per-epoch reward pools** (teams compete for share), and
   - a live “**if ended now**” payout meter derived from the prize ladder.
-
+- Server architecture (ssh-server):
+  - Game balance is configurable via `ssh-server/configs/game_rules.json` (protocol pools/EV/SD, start balances, gas base).
+  - Gameplay logic lives in `pkg/game` (pure engine) and `pkg/commands` (command handlers); TUI is view-only.
+  - Hydration replays stored protocol outcomes and actions per team so sessions survive restarts when backed by storage.

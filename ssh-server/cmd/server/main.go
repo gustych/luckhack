@@ -442,6 +442,13 @@ func teaHandler(s ssh.Session) (tea.Model, []tea.ProgramOption) {
 	cmdReg := commands.NewRegistry()
 	cmdReg.Register(commands.ForecastHandler{})
 	cmdReg.Register(commands.ActionHandler{})
+	cmdReg.Register(commands.MarketHandler{})
+	cmdReg.Register(commands.DuelsHandler{Queue: duelQueue})
+	cmdReg.Register(commands.BountiesHandler{Manager: bountyManager})
+	cmdReg.Register(commands.WalletHandler{Teams: teamRegistry, Wallets: walletRegistry})
+	cmdReg.Register(commands.SessionHandler{})
+	cmdReg.Register(commands.LedgerHandler{Ledger: tokenLedger})
+	cmdReg.Register(commands.PaymentHandler{Teams: teamRegistry, Wallets: walletRegistry, Monitor: paymentMonitor})
 
 	m := initialModel(pty.Window.Width, pty.Window.Height, renderer, s.User(), teamID, teamName, sessionToken, sessionID, tokenLedger, seedBalance, paymentMonitor, gs, cmdReg)
 	return m, []tea.ProgramOption{tea.WithAltScreen()}
