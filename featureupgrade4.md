@@ -27,7 +27,8 @@ LuckHack has completed its security foundation with team registration, session m
 | Session Management | Complete | 409 | 30-min timeout, tokens, cleanup goroutine |
 | Wallet Binding | Complete | 417 | EVM validation, payment status, audit trail |
 | Input Validation | Complete | 546 | Injection protection, rate limiting, length checks |
-| Command Autocomplete | Complete | ~200 | TAB completion, fuzzy suggestions, flag hints |
+| Command Autocomplete | Complete | ~200 | TAB completion, fuzzy suggestions, flag hints (now env-tunable) |
+| Postgres Wiring | Partial | 400+ | Teams/sessions/wallets/ledger use DB when DB_URL is set; JSON fallback remains |
 
 ### NOT Implemented (Critical Gaps)
 
@@ -36,10 +37,19 @@ LuckHack has completed its security foundation with team registration, session m
 | Protocol Simulators | BLOCKING | Only hardcoded names, no logic |
 | Scoring Engine | BLOCKING | Placeholder calc (forecast log-score vs simulated outcomes per protocol + pool share) |
 | Epoch Settlement | BLOCKING | Auto/manual settle uses deterministic protocol simulators; still placeholder, resets per-epoch state |
-| Token Economy | HIGH | AT/MT ledger stub (JSON), auctions stub, bounties manager stub, duel queue stub; scoring still missing |
-| Database | MEDIUM | JSON files only; DB_URL hook logged, no migrations |
+| Token Economy | HIGH | AT/MT ledger wired to DB; auctions stub, bounties manager stub, duel queue stub; scoring still missing |
+| Database | MEDIUM | Store layer present; needs schema/migrations + wallet op audit tables + backups |
 | Payment Integration | MEDIUM | Manual + stub ETH quotes, chain monitor stub (no RPC) |
 | Backups | LOW | Admin backup/restore writes JSON bundle; minimal, no DB |
+
+---
+
+## Progress Update (2026-01-04)
+
+- Postgres store is now selectable via `DB_URL`; teams, sessions, wallets, and ledger registries write/read through the store and fall back to JSON otherwise.
+- Ledger/wallet ops now bypass JSON when DB is active; audit operations flow to store, but migrations/schema are still required.
+- Autocomplete fuzzy matching thresholds are configurable via env (`FUZZY_CMD_THRESHOLD`, `FUZZY_SUB_THRESHOLD`, `FUZZY_FLAG_THRESHOLD`) to tune aggressiveness without code changes.
+- Go test suite passes after storage wiring; pending: schema.sql + migration path and real protocol/scoring logic.
 
 ---
 
@@ -1291,6 +1301,13 @@ market bid --item OracleQuerySlot --bid 18
 2) Add pgx driver, implement repos, and run `schema.sql`.
 3) Implement go-ethereum payment monitor and gate behind `ETH_RPC_URL`.
 4) Replace placeholder simulators with real protocol logic; update scoring to use real outcomes.
+
+### Immediate Next Steps (dev queue)
+- Ship `schema.sql` migrations for teams, sessions, wallet_bindings, wallet_operations, ledger, bounties, duels, protocol_outcomes.
+- Backfill CLI/ops docs for `DB_URL` + schema bootstrapping; add health check for store connectivity.
+- Replace protocol simulator placeholders with real stateful logic and integrate scoring engine outputs into settlement.
+- Wire overlay/spectator feed to actual scoring and leaderboard data once scoring is real.
+- Harden payments: implement ETH monitor (Base) and hook `payment quote/status/verify` to on-chain checks.
 
 ---
 
