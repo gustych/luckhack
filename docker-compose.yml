@@ -35,6 +35,7 @@ services:
       - ssh_data:/app/data
     environment:
       - DB_URL=postgres://luckhack:luckhack@postgres:5432/luckhack?sslmode=disable
+      - DB_AUTO_MIGRATE=true
     depends_on:
       postgres:
         condition: service_healthy
