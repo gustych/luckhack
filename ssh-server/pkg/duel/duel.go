@@ -2,6 +2,7 @@ package duel
 
 import (
 	"errors"
+	"fmt"
 	"sync"
 	"time"
 )
@@ -73,7 +74,7 @@ func (q *Queue) PopMatch() (Match, bool) {
 
 	q.nextMatchID++
 	m := Match{
-		ID:        "duel_" + time.Now().Format("150405") + "_" + string(rune(q.nextMatchID)),
+		ID:        fmt.Sprintf("duel_%s_%d", time.Now().Format("150405"), q.nextMatchID),
 		Teams:     [2]string{a.TeamID, b.TeamID},
 		EntryMT:   a.EntryMT + b.EntryMT,
 		CreatedAt: time.Now(),

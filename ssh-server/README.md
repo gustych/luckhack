@@ -99,11 +99,25 @@ ssh-server/
 │   └── register/        # Team registration CLI
 │       └── main.go
 ├── pkg/
-│   └── teams/           # Team registry and authentication
-│       └── teams.go
+│   ├── teams/           # Team registry and authentication
+│   ├── sessions/        # Session management with timeout
+│   ├── wallets/         # Wallet binding and payment verification
+│   ├── ledger/          # AT/MT token ledger
+│   ├── validation/      # Input validation and rate limiting
+│   ├── glossary/        # Dual-audience term definitions (Plain/Technical/Analogy)
+│   ├── fuzzy/           # Fuzzy command matching
+│   ├── ui/              # UI helpers (feedback, indicators, display modes)
+│   ├── scoring/         # ForecastScore and GameScore calculation
+│   ├── protocols/       # Protocol simulators (stub)
+│   ├── auction/         # Sealed-bid uniform-price auctions
+│   ├── bounty/          # Auto-verified bounty tasks
+│   ├── duel/            # FIFO matchmaking duels
+│   ├── payments/        # ETH payment monitoring (stub)
+│   ├── storage/         # Repository interfaces
+│   └── db/              # Postgres schema and migrations
 ├── Dockerfile
 ├── go.mod
-├── teams.json           # Team data storage (created on first registration)
+├── teams.json           # Team data storage (JSON fallback)
 ├── README.md
 └── TEAM_REGISTRATION.md # Detailed registration guide
 ```
@@ -151,11 +165,43 @@ Use `make db-auto-migrate` to run the probe and migrations together.
 
 Runtime auto-migrate (optional): set `DB_AUTO_MIGRATE=true` alongside `DB_URL` and the server will run a readiness probe plus the embedded schema before starting.
 
+## Display Modes
+
+The UI supports two display modes for different audiences:
+
+### Simple Mode (default)
+- Plain English explanations
+- Visual confidence bars: `[████████░░] CONFIDENT`
+- Risk indicators: `● MEDIUM RISK - Some concentration or bold bets`
+- Contextual feedback: "You're ranked #3 (top quarter)"
+
+### Expert Mode
+- Full technical details and formulas
+- Stats in feedback: `EV=185.0 SD=12.0 | Log-score sensitivity: 0.08`
+- Raw numbers alongside visual indicators
+
+Toggle with: `mode simple` or `mode expert` (or press `E`)
+
+## Glossary
+
+30+ terms with dual-layer explanations:
+- **Plain**: "How good your prediction was. Higher = you nailed it."
+- **Technical**: "Log-likelihood score: ln(φ((actual-EV)/SD))..."
+- **Analogy**: "Like darts: hitting bullseye with confidence scores more."
+
+Access via: `glossary`, `glossary <term>`, or `glossary search <query>`
+
 ## Next Steps
 
 1. ✅ ~~Add proper key authentication against registered teams~~
-2. Add database backend for game state (replace JSON)
-3. Implement protocol simulators
-4. Add scoring engine
-5. Add real-time updates via pub/sub
-6. Web-based team registration interface
+2. ✅ ~~Add database backend (Postgres with JSON fallback)~~
+3. ✅ ~~Add session management with timeout~~
+4. ✅ ~~Add wallet binding and payment verification~~
+5. ✅ ~~Add glossary with dual-audience explanations~~
+6. ✅ ~~Add display mode toggle (Simple/Expert)~~
+7. Implement epoch settlement logic
+8. Integrate scoring engine with settlement
+9. Add real protocol state (depth, spread, utilization)
+10. Add AI agent integration (paid feature)
+
+See [featureupgrade5.md](../featureupgrade5.md) for the full roadmap.
