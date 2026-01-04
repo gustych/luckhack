@@ -21,9 +21,9 @@ func (h GlossaryHandler) Execute(ctx Context, flags map[string]string) (CommandR
 		query := strings.ToLower(args)
 		var matches []interface{}
 		for _, t := range glossary.Glossary {
-			if strings.Contains(strings.ToLower(t.Name), query) || 
-			   strings.Contains(strings.ToLower(t.Plain), query) || 
-			   strings.Contains(strings.ToLower(t.Analogy), query) {
+			if strings.Contains(strings.ToLower(t.Name), query) ||
+				strings.Contains(strings.ToLower(t.Plain), query) ||
+				strings.Contains(strings.ToLower(t.Analogy), query) {
 				matches = append(matches, fmt.Sprintf("%s: %s", t.Name, t.Plain))
 			}
 		}

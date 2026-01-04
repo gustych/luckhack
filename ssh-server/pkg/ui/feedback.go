@@ -232,12 +232,12 @@ func FormatFeedback(fb ActionFeedback, mode DisplayMode) []string {
 
 // OnboardingStep represents a step in the onboarding checklist.
 type OnboardingStep struct {
-	ID          string
-	Name        string
-	Done        bool
-	Incomplete  string // Message when not done
-	Complete    string // Message when done
-	Command     string // How to complete it
+	ID         string
+	Name       string
+	Done       bool
+	Incomplete string // Message when not done
+	Complete   string // Message when done
+	Command    string // How to complete it
 }
 
 // DefaultOnboardingSteps returns the standard onboarding steps.

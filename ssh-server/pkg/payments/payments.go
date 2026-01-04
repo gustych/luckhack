@@ -37,7 +37,7 @@ func NewMonitor(receiver string, entryFeeUSD float64) *Monitor {
 	return &Monitor{
 		receiver:     receiver,
 		entryFeeUSD:  entryFeeUSD,
-		fx:           3500.0,          // placeholder ETH/USD
+		fx:           3500.0,           // placeholder ETH/USD
 		ttl:          30 * time.Minute, // quote validity
 		quotes:       make(map[string]Quote),
 		confirmedIDs: make(map[string]bool),

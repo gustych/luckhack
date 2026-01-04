@@ -20,7 +20,7 @@ type Bounty struct {
 	ID        string
 	Title     string
 	RewardMT  int
-	Metric    string        // e.g., "calibration", "discovery", "efficiency"
+	Metric    string // e.g., "calibration", "discovery", "efficiency"
 	CreatedAt time.Time
 	ClosesAt  time.Time
 	Status    Status

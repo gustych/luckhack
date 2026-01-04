@@ -309,12 +309,12 @@ func formatDuration(seconds int) string {
 
 // ProtocolState represents a protocol's current state for display.
 type ProtocolState struct {
-	Name       string
-	Value      float64
-	Change24h  float64 // Percentage
-	Depth      float64
-	Spread     float64
-	Activity   string // "High", "Medium", "Low"
+	Name      string
+	Value     float64
+	Change24h float64 // Percentage
+	Depth     float64
+	Spread    float64
+	Activity  string // "High", "Medium", "Low"
 }
 
 // ProtocolStateRow renders a protocol state based on display mode.

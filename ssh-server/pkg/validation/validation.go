@@ -15,29 +15,29 @@ import (
 
 // Input length limits
 const (
-	MaxCommandLength      = 5000  // Overall command length
-	MaxCommandNameLength  = 20    // Command names (forecast, market, etc.)
-	MaxProtocolNameLength = 50    // Protocol names
-	MaxTeamNameLength     = 100   // Team names
-	MaxEmailLength        = 255   // Email addresses
-	MaxTextInputLength    = 500   // General text input
-	MaxFlagValueLength    = 200   // Individual flag values
-	MaxWalletLength       = 42    // EVM wallet addresses
-	MinTeamNameLength     = 1     // Minimum team name length
+	MaxCommandLength      = 5000 // Overall command length
+	MaxCommandNameLength  = 20   // Command names (forecast, market, etc.)
+	MaxProtocolNameLength = 50   // Protocol names
+	MaxTeamNameLength     = 100  // Team names
+	MaxEmailLength        = 255  // Email addresses
+	MaxTextInputLength    = 500  // General text input
+	MaxFlagValueLength    = 200  // Individual flag values
+	MaxWalletLength       = 42   // EVM wallet addresses
+	MinTeamNameLength     = 1    // Minimum team name length
 )
 
 // Numeric constraints
 const (
-	MinEV          = 0      // Minimum expected value
-	MaxEV          = 10000  // Maximum expected value
-	MinSD          = 0      // Minimum standard deviation
-	MaxSD          = 5000   // Maximum standard deviation
-	MinBidAmount   = 1      // Minimum bid amount
-	MaxBidAmount   = 1000000 // Maximum bid amount
-	MinEntryFee    = 1      // Minimum duel entry fee
-	MaxEntryFee    = 10000  // Maximum duel entry fee
-	MinActAmount   = 1      // Minimum action amount
-	MaxActAmount   = 1000000 // Maximum action amount
+	MinEV        = 0       // Minimum expected value
+	MaxEV        = 10000   // Maximum expected value
+	MinSD        = 0       // Minimum standard deviation
+	MaxSD        = 5000    // Maximum standard deviation
+	MinBidAmount = 1       // Minimum bid amount
+	MaxBidAmount = 1000000 // Maximum bid amount
+	MinEntryFee  = 1       // Minimum duel entry fee
+	MaxEntryFee  = 10000   // Maximum duel entry fee
+	MinActAmount = 1       // Minimum action amount
+	MaxActAmount = 1000000 // Maximum action amount
 )
 
 // Rate limiting constraints

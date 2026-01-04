@@ -2,14 +2,11 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
 	"os"
 	"os/signal"
-	"path/filepath"
-	"sort"
 	"strconv"
 	"strings"
 	"syscall"
@@ -23,7 +20,6 @@ import (
 	"luckhack-ssh/pkg/epoch"
 	"luckhack-ssh/pkg/fuzzy"
 	"luckhack-ssh/pkg/game"
-	"luckhack-ssh/pkg/glossary"
 	"luckhack-ssh/pkg/ledger"
 	"luckhack-ssh/pkg/payments"
 	"luckhack-ssh/pkg/protocols"
@@ -1223,22 +1219,6 @@ func (m *model) requirePayment() bool {
 	return true
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 func (m *model) settleEpoch(reason string) {
 	if settler == nil {
 		m.addLog("warn", "Settlement unavailable (settler not configured)", "warn")
@@ -1325,18 +1305,6 @@ func outcomeShare(protos []scoring.ProtocolState, name string) float64 {
 	}
 	return 0
 }
-
-
-
-
-
-
-
-
-
-
-
-
 
 func getPaymentStatusTone(status wallets.PaymentStatus) string {
 	switch status {

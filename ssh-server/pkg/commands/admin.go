@@ -33,7 +33,7 @@ func (h AdminHandler) Execute(ctx Context, flags map[string]string) (CommandResu
 	if file == "" {
 		file = "state_backup.json"
 	}
-	
+
 	sanitizedPath, err := h.sanitizePath(file)
 	if err != nil {
 		return CommandResult{}, err
@@ -87,25 +87,33 @@ type backupBundle struct {
 
 func (h AdminHandler) backup(ctx Context, file string) (CommandResult, error) {
 	bundle := backupBundle{Timestamp: time.Now()}
-	
+
 	// Read raw files directly if possible, or dump from memory if we had a dump method.
 	// The original code read files. We will assume the files exist on disk at the paths
 	// provided in the Context (we need to add file paths to Context or struct).
-	
+
 	// For now, we will rely on the fact that `teamsFile` etc are constants in main.
 	// We should pass them in.
-	
+
 	if ctx.TeamsFile != "" {
-		if data, err := os.ReadFile(ctx.TeamsFile); err == nil { bundle.Teams = data }
+		if data, err := os.ReadFile(ctx.TeamsFile); err == nil {
+			bundle.Teams = data
+		}
 	}
 	if ctx.SessionsFile != "" {
-		if data, err := os.ReadFile(ctx.SessionsFile); err == nil { bundle.Sessions = data }
+		if data, err := os.ReadFile(ctx.SessionsFile); err == nil {
+			bundle.Sessions = data
+		}
 	}
 	if ctx.WalletsFile != "" {
-		if data, err := os.ReadFile(ctx.WalletsFile); err == nil { bundle.Wallets = data }
+		if data, err := os.ReadFile(ctx.WalletsFile); err == nil {
+			bundle.Wallets = data
+		}
 	}
 	if ctx.LedgerFile != "" {
-		if data, err := os.ReadFile(ctx.LedgerFile); err == nil { bundle.Ledger = data }
+		if data, err := os.ReadFile(ctx.LedgerFile); err == nil {
+			bundle.Ledger = data
+		}
 	}
 
 	raw, err := json.MarshalIndent(bundle, "", "  ")
@@ -128,16 +136,32 @@ func (h AdminHandler) restore(ctx Context, file string) (CommandResult, error) {
 		return CommandResult{}, err
 	}
 
-	if ctx.TeamsFile != "" { _ = os.WriteFile(ctx.TeamsFile, bundle.Teams, 0600) }
-	if ctx.SessionsFile != "" { _ = os.WriteFile(ctx.SessionsFile, bundle.Sessions, 0600) }
-	if ctx.WalletsFile != "" { _ = os.WriteFile(ctx.WalletsFile, bundle.Wallets, 0600) }
-	if ctx.LedgerFile != "" { _ = os.WriteFile(ctx.LedgerFile, bundle.Ledger, 0600) }
+	if ctx.TeamsFile != "" {
+		_ = os.WriteFile(ctx.TeamsFile, bundle.Teams, 0600)
+	}
+	if ctx.SessionsFile != "" {
+		_ = os.WriteFile(ctx.SessionsFile, bundle.Sessions, 0600)
+	}
+	if ctx.WalletsFile != "" {
+		_ = os.WriteFile(ctx.WalletsFile, bundle.Wallets, 0600)
+	}
+	if ctx.LedgerFile != "" {
+		_ = os.WriteFile(ctx.LedgerFile, bundle.Ledger, 0600)
+	}
 
 	// Reload registries
-	if h.Teams != nil { _ = h.Teams.Load() }
-	if h.Sessions != nil { _ = h.Sessions.Load() }
-	if h.Wallets != nil { _ = h.Wallets.Load() }
-	if h.Ledger != nil { _ = h.Ledger.Load() }
+	if h.Teams != nil {
+		_ = h.Teams.Load()
+	}
+	if h.Sessions != nil {
+		_ = h.Sessions.Load()
+	}
+	if h.Wallets != nil {
+		_ = h.Wallets.Load()
+	}
+	if h.Ledger != nil {
+		_ = h.Ledger.Load()
+	}
 
 	return CommandResult{Message: fmt.Sprintf("Restore complete from %s", file), Level: "ok"}, nil
 }

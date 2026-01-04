@@ -2,7 +2,6 @@ package commands
 
 import (
 	"fmt"
-	"strings"
 
 	"luckhack-ssh/pkg/teams"
 )
@@ -57,15 +56,15 @@ func (h TeamHandler) Execute(ctx Context, flags map[string]string) (CommandResul
 		// We might need to handle this differently or rely on the flags logic passed in.
 		// For now, let's assume the user provided it cleanly or we error out telling them to quote it?
 		// Actually, `add-key` usually takes one argument.
-		// In the new architecture, flags["_sub"] is the subcommand. 
+		// In the new architecture, flags["_sub"] is the subcommand.
 		// We need to access the raw args to get the key if it wasn't flagged.
 		// But `CommandResult` doesn't give us raw args easily.
 		// Let's assume the user passes the key as a flag? No, CLI UX is `team add-key <key>`
 		// We need to look at how `main.go` parsed it: `strings.Join(parts[2:], " ")`
-		
+
 		// FIXME: The current `CommandContext` or `flags` might not carry enough info for unstructured args.
 		// I will rely on a new convention: flags["_args"] contains the joined remaining arguments.
-		
+
 		key := flags["_args"]
 		if key == "" {
 			return CommandResult{}, fmt.Errorf("usage: team add-key <ssh_public_key>")
