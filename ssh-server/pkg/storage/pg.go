@@ -2,6 +2,7 @@ package storage
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -63,6 +64,11 @@ func (s *PgStore) Duels() DuelRepository              { return s.duels }
 func (s *PgStore) ProtocolOutcomes() ProtocolOutcomeRepository { return s.outcomes }
 func (s *PgStore) Close() error                       { return s.db.Close() }
 
+func fingerprintKey(key string) string {
+	sum := sha256.Sum256([]byte(key))
+	return fmt.Sprintf("%x", sum[:])
+}
+
 // --- Team Repository ---
 
 type pgTeamRepo struct {
@@ -84,7 +90,7 @@ func (r *pgTeamRepo) Create(ctx context.Context, team *Team) error {
 	}
 
 	for _, key := range team.SSHPublicKeys {
-		fingerprint := fmt.Sprintf("%x", key) // simplified fingerprint
+		fingerprint := fingerprintKey(key)
 		_, err = tx.ExecContext(ctx,
 			`INSERT INTO team_ssh_keys (team_id, public_key, fingerprint) VALUES ($1, $2, $3)`,
 			team.ID, key, fingerprint)
@@ -144,7 +150,7 @@ func (r *pgTeamRepo) GetBySSHKeyFingerprint(ctx context.Context, fingerprint str
 func (r *pgTeamRepo) AddSSHKey(ctx context.Context, teamID, publicKey, fingerprint string) error {
 	_, err := r.db.ExecContext(ctx,
 		`INSERT INTO team_ssh_keys (team_id, public_key, fingerprint) VALUES ($1, $2, $3)`,
-		teamID, publicKey, fingerprint)
+		teamID, publicKey, fingerprintKey(publicKey))
 	return err
 }
 
