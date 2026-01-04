@@ -242,6 +242,11 @@
         color: var(--muted2);
       }
 
+      .term {
+        border-bottom: 1px dashed rgba(72, 255, 161, 0.35);
+        cursor: help;
+      }
+
       .box {
         margin-top: 12px;
         border: 1px dashed rgba(72, 255, 161, 0.35);
@@ -902,10 +907,12 @@
                 AI: <span class="kbd">ai suggest "intent"</span> → <span class="kbd">ai approve plan_x</span>
               </div>
 	              <div class="hint" style="margin-top: 10px">
-	                Tie-breakers: ForecastScore → Cost → MT remaining (MT does not add to score).
+	                Tie-breakers: <span class="term" data-term="ForecastScore">ForecastScore</span> → <span class="term" data-term="Cost">Cost</span> →
+	                <span class="term" data-term="MT">MT remaining</span> (MT does not add to score).
 	              </div>
 	              <div class="hint" style="margin-top: 10px">
-	                Pools: each protocol has a fixed points pool per epoch; your “share” is a visible, competitive quantity.
+	                Pools: each protocol has a fixed points <span class="term" data-term="Pool">pool</span> per epoch; your “<span class="term" data-term="Share">share</span>” is a
+	                visible, competitive quantity.
 	              </div>
               <div class="hint" style="margin-top: 10px">
                 Glossary: <span class="kbd">glossary</span> • <span class="kbd">glossary combinedscore</span> • <span class="kbd">glossary search tokens</span>
@@ -1341,6 +1348,17 @@
         broadcastCastersEl.textContent = overlayState.casters;
         broadcastStatusEl.textContent = overlayState.status;
         broadcastStatusEl.className = overlayState.status === "on air" ? "pill-small ok" : "pill-small warn";
+      }
+
+      function applyTermTitles() {
+        const nodes = document.querySelectorAll("[data-term]");
+        nodes.forEach((el) => {
+          const key = (el.dataset.term || "").toLowerCase();
+          const t = glossaryData[key];
+          if (t && !el.title) {
+            el.title = `${t.short} (${t.category})`;
+          }
+        });
       }
 
       function renderGlossary(termKey) {
@@ -1913,6 +1931,7 @@
       updateOnboarding(onboardingStatus);
       setView("onboarding");
       setInterval(loadOverlay, 8000);
+      applyTermTitles();
     </script>
   </body>
 </html>
