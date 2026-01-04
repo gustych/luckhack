@@ -13,6 +13,7 @@ import (
 
 	"luckhack-ssh/pkg/sessions"
 	"luckhack-ssh/pkg/teams"
+	"luckhack-ssh/pkg/validation"
 	"luckhack-ssh/pkg/wallets"
 
 	"github.com/charmbracelet/bubbles/textinput"
@@ -48,6 +49,8 @@ var (
 	teamRegistry    *teams.Registry
 	sessionManager  *sessions.Manager
 	walletRegistry  *wallets.Registry
+	rateLimiter     *validation.CommandRateLimiter
+	securityLogger  *validation.SecurityLogger
 )
 
 func main() {
@@ -77,6 +80,11 @@ func main() {
 	}
 	walletRegistry = walletReg
 	log.Info("Wallet registry initialized", "file", walletsFile, "bindings", len(walletRegistry.ListAllBindings()))
+
+	// Initialize validation components
+	rateLimiter = validation.NewCommandRateLimiter()
+	securityLogger = validation.NewSecurityLogger("security.log")
+	log.Info("Validation and rate limiting initialized")
 
 	s, err := wish.NewServer(
 		wish.WithAddress(net.JoinHostPort(host, port)),
@@ -718,6 +726,54 @@ func (m *model) executeCommand(cmd string) {
 		return
 	}
 
+	// Validate overall command length
+	if err := validation.ValidateCommandLength(cmd); err != nil {
+		m.addLog("err", fmt.Sprintf("Command too long: %v", err), "bad")
+		securityLogger.LogValidationFailure(m.teamID, m.sessionID, cmd, "command_length")
+		return
+	}
+
+	// Detect suspicious patterns
+	if err := validation.DetectExcessiveWhitespace(cmd); err != nil {
+		m.addLog("err", "Command contains excessive whitespace", "bad")
+		securityLogger.LogSuspiciousActivity(m.teamID, m.sessionID, "excessive_whitespace", cmd)
+		return
+	}
+
+	if err := validation.DetectRepeatingPatterns(cmd); err != nil {
+		m.addLog("err", "Command contains suspicious repeating patterns", "bad")
+		securityLogger.LogSuspiciousActivity(m.teamID, m.sessionID, "repeating_patterns", cmd)
+		return
+	}
+
+	// Validate command name
+	if err := validation.ValidateCommand(parts[0]); err != nil {
+		m.addLog("err", fmt.Sprintf("Invalid command: %v", err), "bad")
+		securityLogger.LogValidationFailure(m.teamID, m.sessionID, cmd, "invalid_command")
+		return
+	}
+
+	// Determine command type for rate limiting
+	commandType := parts[0]
+
+	// Check rate limits for gameplay commands
+	gameplayCommands := map[string]bool{
+		"forecast": true,
+		"market":   true,
+		"act":      true,
+		"duels":    true,
+	}
+
+	if gameplayCommands[commandType] {
+		if err := rateLimiter.CheckRateLimit(m.sessionID, commandType); err != nil {
+			m.addLog("err", fmt.Sprintf("Rate limit exceeded: %v. Please slow down.", err), "bad")
+			securityLogger.LogSuspiciousActivity(m.teamID, m.sessionID, "rate_limit_exceeded", commandType)
+			return
+		}
+		// Record the command
+		rateLimiter.RecordCommand(m.sessionID, commandType)
+	}
+
 	m.addLog("cmd", cmd, "muted")
 
 	switch parts[0] {
@@ -812,16 +868,48 @@ func (m *model) handleForecast(parts []string) {
 		return
 	}
 
-	var ev, sd int
-	fmt.Sscanf(evStr, "%d", &ev)
-	fmt.Sscanf(sdStr, "%d", &sd)
+	// Validate protocol name
+	if err := validation.ValidateProtocol(protocol); err != nil {
+		m.addLog("err", fmt.Sprintf("Invalid protocol name: %v", err), "bad")
+		securityLogger.LogValidationFailure(m.teamID, m.sessionID, protocol, "invalid_protocol")
+		return
+	}
+
+	// Validate flag values for injection
+	if err := validation.ValidateFlagValue("--protocol", protocol); err != nil {
+		m.addLog("err", fmt.Sprintf("Invalid protocol value: %v", err), "bad")
+		securityLogger.LogValidationFailure(m.teamID, m.sessionID, protocol, "suspicious_protocol")
+		return
+	}
+
+	// Validate EV
+	ev, err := validation.ValidateInteger("ev", evStr, validation.MinEV, validation.MaxEV)
+	if err != nil {
+		m.addLog("err", fmt.Sprintf("Invalid EV: %v", err), "bad")
+		securityLogger.LogValidationFailure(m.teamID, m.sessionID, evStr, "invalid_ev")
+		return
+	}
+
+	// Validate SD
+	sd, err := validation.ValidateInteger("sd", sdStr, validation.MinSD, validation.MaxSD)
+	if err != nil {
+		m.addLog("err", fmt.Sprintf("Invalid SD: %v", err), "bad")
+		securityLogger.LogValidationFailure(m.teamID, m.sessionID, sdStr, "invalid_sd")
+		return
+	}
 
 	// Find and update protocol
 	found := false
+	alreadyForecasted := false
 	for i := range m.protocols {
 		if strings.EqualFold(m.protocols[i].name, protocol) {
-			m.protocols[i].forecast = &forecast{ev: ev, sd: sd}
 			found = true
+			// Check if already forecasted
+			if m.protocols[i].forecast != nil {
+				alreadyForecasted = true
+				m.addLog("warn", fmt.Sprintf("Updating existing forecast for %s", protocol), "warn")
+			}
+			m.protocols[i].forecast = &forecast{ev: ev, sd: sd}
 			break
 		}
 	}
@@ -832,7 +920,9 @@ func (m *model) handleForecast(parts []string) {
 	}
 
 	m.addLog("ok", fmt.Sprintf("Forecast submitted: %s ev=%d sd=%d", protocol, ev, sd), "ok")
-	m.score += 10 // Small score boost for submitting forecast
+	if !alreadyForecasted {
+		m.score += 10 // Small score boost for submitting forecast
+	}
 }
 
 func (m *model) handleMarket(parts []string) {
@@ -858,9 +948,29 @@ func (m *model) handleMarket(parts []string) {
 		return
 	}
 
-	var bid int
-	fmt.Sscanf(bidStr, "%d", &bid)
+	// Validate item name
+	if err := validation.ValidateProtocol(item); err != nil {
+		m.addLog("err", fmt.Sprintf("Invalid item name: %v", err), "bad")
+		securityLogger.LogValidationFailure(m.teamID, m.sessionID, item, "invalid_item")
+		return
+	}
 
+	// Validate flag value for injection
+	if err := validation.ValidateFlagValue("--item", item); err != nil {
+		m.addLog("err", fmt.Sprintf("Invalid item value: %v", err), "bad")
+		securityLogger.LogValidationFailure(m.teamID, m.sessionID, item, "suspicious_item")
+		return
+	}
+
+	// Validate bid amount
+	bid, err := validation.ValidateInteger("bid", bidStr, validation.MinBidAmount, validation.MaxBidAmount)
+	if err != nil {
+		m.addLog("err", fmt.Sprintf("Invalid bid amount: %v", err), "bad")
+		securityLogger.LogValidationFailure(m.teamID, m.sessionID, bidStr, "invalid_bid")
+		return
+	}
+
+	// Check if bid is within MT balance
 	if bid > m.mt {
 		m.addLog("err", fmt.Sprintf("Insufficient MT. You have %d, bid is %d", m.mt, bid), "bad")
 		return
@@ -884,9 +994,45 @@ func (m *model) handleAct(parts []string) {
 		return
 	}
 
+	// Validate protocol name
+	if err := validation.ValidateProtocol(protocol); err != nil {
+		m.addLog("err", fmt.Sprintf("Invalid protocol name: %v", err), "bad")
+		securityLogger.LogValidationFailure(m.teamID, m.sessionID, protocol, "invalid_protocol")
+		return
+	}
+
+	// Validate flag value for injection
+	if err := validation.ValidateFlagValue("--protocol", protocol); err != nil {
+		m.addLog("err", fmt.Sprintf("Invalid protocol value: %v", err), "bad")
+		securityLogger.LogValidationFailure(m.teamID, m.sessionID, protocol, "suspicious_protocol")
+		return
+	}
+
+	// Validate action if provided
+	if action != "" {
+		if err := validation.ValidateProtocol(action); err != nil {
+			m.addLog("err", fmt.Sprintf("Invalid action: %v", err), "bad")
+			securityLogger.LogValidationFailure(m.teamID, m.sessionID, action, "invalid_action")
+			return
+		}
+
+		if err := validation.ValidateFlagValue("--action", action); err != nil {
+			m.addLog("err", fmt.Sprintf("Invalid action value: %v", err), "bad")
+			securityLogger.LogValidationFailure(m.teamID, m.sessionID, action, "suspicious_action")
+			return
+		}
+	}
+
+	// Parse and validate amount
 	var amount int
 	if amountStr != "" {
-		fmt.Sscanf(amountStr, "%d", &amount)
+		var err error
+		amount, err = validation.ValidateInteger("amount", amountStr, validation.MinActAmount, validation.MaxActAmount)
+		if err != nil {
+			m.addLog("err", fmt.Sprintf("Invalid amount: %v", err), "bad")
+			securityLogger.LogValidationFailure(m.teamID, m.sessionID, amountStr, "invalid_amount")
+			return
+		}
 	} else {
 		amount = 100
 	}
@@ -924,7 +1070,13 @@ func (m *model) handleDuels(parts []string) {
 	entryStr := getFlag(parts, "--entry")
 	var entry int = 10
 	if entryStr != "" {
-		fmt.Sscanf(entryStr, "%d", &entry)
+		var err error
+		entry, err = validation.ValidateInteger("entry", entryStr, validation.MinEntryFee, validation.MaxEntryFee)
+		if err != nil {
+			m.addLog("err", fmt.Sprintf("Invalid entry fee: %v", err), "bad")
+			securityLogger.LogValidationFailure(m.teamID, m.sessionID, entryStr, "invalid_entry_fee")
+			return
+		}
 	}
 
 	if entry > m.mt {
@@ -1115,6 +1267,14 @@ func (m *model) handleWallet(parts []string) {
 		}
 
 		walletAddress := parts[2]
+
+		// Validate wallet address format before passing to registry
+		if err := validation.ValidateWalletAddress(walletAddress); err != nil {
+			m.addLog("err", fmt.Sprintf("Invalid wallet address: %v", err), "bad")
+			securityLogger.LogValidationFailure(m.teamID, m.sessionID, walletAddress, "invalid_wallet")
+			return
+		}
+
 		team, err := teamRegistry.GetByID(m.teamID)
 		if err != nil {
 			m.addLog("err", fmt.Sprintf("Failed to get team info: %v", err), "bad")
