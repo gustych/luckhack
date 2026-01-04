@@ -1104,6 +1104,66 @@
           category: "meta",
           examples: ["./luckhack-ssh --demo --port 2223"],
         },
+        market: {
+          short: "Command surface for auctions/tools (MT-only).",
+          long: "Sealed-bid, uniform-price auctions with per-team caps.",
+          category: "economy",
+          examples: ["market bid --item HighSignalHint --bid 7"],
+        },
+        ev: {
+          short: "Expected value of an outcome.",
+          long: "Pair with SD (uncertainty); scored by calibration.",
+          category: "scoring",
+          examples: ["ev=180 sd=95"],
+        },
+        sd: {
+          short: "Standard deviation for uncertainty.",
+          long: "Use wider SD when unsure; miscalibration is penalized.",
+          category: "scoring",
+          examples: ["forecast submit --protocol DriftSwap --ev 180 --sd 95"],
+        },
+        leaderboard: {
+          short: "Ranking by CombinedScore with tie-breakers.",
+          long: "Shows rank, score, cost, MT, payout. Updates as you act.",
+          category: "gameplay",
+          examples: ["screen leaderboard"],
+        },
+        payout_ladder: {
+          short: "Fixed prize mapping for ranks.",
+          long: "UI shows “if ended now” payout from ladder.",
+          category: "economy",
+          examples: ["payout=$7,000 for rank 3"],
+        },
+        auditlog: {
+          short: "Append-only log of commands and receipts.",
+          long: "Exportable for disputes; deterministic receipts.",
+          category: "security",
+          examples: ["logs tail", "logs export --format json"],
+        },
+        session: {
+          short: "Authenticated SSH session with timeout.",
+          long: "Tied to SSH identity; expires on inactivity.",
+          category: "security",
+          examples: ["Reconnect after 30m idle"],
+        },
+        wallet_binding: {
+          short: "Bind a wallet to team identity.",
+          long: "Sign nonce to prove control; in-game only.",
+          category: "security",
+          examples: ["wallet bind 0xabc..."],
+        },
+        payment: {
+          short: "Verify entry payment before gameplay.",
+          long: "Gate gameplay until payment confirmed via admin.",
+          category: "security",
+          examples: ["payment verified via admin"],
+        },
+        glossary: {
+          short: "Look up terms.",
+          long: "glossary • glossary <term> • glossary search <query>",
+          category: "meta",
+          examples: ["glossary mt", "glossary search scoring"],
+        },
       };
 
       function now() {
