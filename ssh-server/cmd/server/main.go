@@ -425,9 +425,16 @@ func teaHandler(s ssh.Session) (tea.Model, []tea.ProgramOption) {
 	gs := game.NewState(gameConfig)
 	if epochManager != nil {
 		epochNum, _, _ := epochManager.CurrentState()
-		var actRepo storage.ProtocolActionRepository
+		var (
+			actRepo     storage.ProtocolActionRepository
+			outcomeRepo storage.ProtocolOutcomeRepository
+		)
 		if pgStore != nil {
 			actRepo = pgStore.ProtocolActions()
+			outcomeRepo = pgStore.ProtocolOutcomes()
+		}
+		if epochNum > 1 {
+			gs.HydrateOutcomes(context.Background(), outcomeRepo, epochNum-1)
 		}
 		gs.HydrateActions(context.Background(), actRepo, teamID, epochNum)
 	}

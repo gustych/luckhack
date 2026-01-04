@@ -102,6 +102,33 @@ func clampPercent(v float64) float64 {
 	return v
 }
 
+// HydrateOutcomes applies stored protocol outcomes (pool/share/actions) to state for a specific epoch.
+// Best-effort: if repo is nil or errors, it returns quietly.
+func (s *GameState) HydrateOutcomes(ctx context.Context, repo storage.ProtocolOutcomeRepository, epoch int) {
+	if repo == nil || epoch <= 0 {
+		return
+	}
+	outcomes, err := repo.GetByEpoch(ctx, epoch)
+	if err != nil {
+		return
+	}
+	for _, o := range outcomes {
+		p := s.protocol(o.Name)
+		if p == nil {
+			continue
+		}
+		if o.Pool > 0 {
+			p.Config.Pool = o.Pool
+		}
+		if o.Share > 0 {
+			p.Share = o.Share
+		}
+		if o.Actions > 0 {
+			p.Actions = o.Actions
+		}
+	}
+}
+
 // HydrateActions replays protocol actions up to and including uptoEpoch for the team.
 // Best-effort: skips on nil repo or errors. Resets protocol state before replay.
 func (s *GameState) HydrateActions(ctx context.Context, repo storage.ProtocolActionRepository, teamID string, uptoEpoch int) {

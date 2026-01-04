@@ -37,7 +37,7 @@ Target: `luckhack/ssh-server` — Decouple game logic from TUI rendering for tes
 - [x] Add `pkg/game/engine.go` + `types.go`: hold epoch state, protocols, actions/forecasts; expose pure methods (`SubmitForecast`, `ExecuteAction`, etc.) and `Hydrate(repo, teamID)` to replay DB actions.
 - [x] Introduce command pattern in `pkg/commands/`: define `command.go` interfaces, `registry.go`, and handlers for `forecast` and `act`; handlers use `Context{TeamID, SessionID, GameState, Ledger,...}` and return `CommandResult`.
 - [x] Rewire `cmd/server/main.go` toward view-only: loads game config, builds game state per session (with hydration), sets up command registry, and dispatches to handlers; handlers now cover forecast/act/market/duels/bounties/wallet/payment/ledger/status/help/session/team/view/clear/glossary/admin (admin gated via env + safe path backup/restore).
-- [~] Persistence/hydration: on session start, load game state from storage (protocol actions/outcomes) so restarts keep shares/actions visible. **Status:** improved — `GameState.HydrateActions` now replays all actions up to current epoch; outcomes/share replay still limited (no outcome repo yet).
+- [~] Persistence/hydration: on session start, load game state from storage (protocol actions/outcomes) so restarts keep shares/actions visible. **Status:** improved — `GameState.HydrateActions` replays actions up to current epoch; `HydrateOutcomes` applies stored pool/share/actions for prior epoch when available. Still best-effort (depends on stored outcomes quality).
 - [x] Tests: add `go test ./pkg/commands/...` to validate command parsing/validation without TUI; ensure changing `game_rules.json` changes runtime behavior (configurable).
 
 ---
