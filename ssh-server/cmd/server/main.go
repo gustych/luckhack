@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	"luckhack-ssh/pkg/sessions"
 	"luckhack-ssh/pkg/teams"
 
 	"github.com/charmbracelet/bubbles/textinput"
@@ -24,9 +25,10 @@ import (
 )
 
 const (
-	host      = "0.0.0.0"
-	port      = "2222"
-	teamsFile = "teams.json"
+	host         = "0.0.0.0"
+	port         = "2222"
+	teamsFile    = "teams.json"
+	sessionsFile = "sessions.json"
 )
 
 // Colors matching the web TUI
@@ -40,7 +42,10 @@ var (
 	colorBorder  = lipgloss.Color("#1a3d2a")
 )
 
-var teamRegistry *teams.Registry
+var (
+	teamRegistry    *teams.Registry
+	sessionManager  *sessions.Manager
+)
 
 func main() {
 	// Initialize team registry
@@ -51,6 +56,15 @@ func main() {
 	}
 	teamRegistry = registry
 	log.Info("Team registry initialized", "file", teamsFile, "teams", len(registry.ListTeams()))
+
+	// Initialize session manager
+	manager, err := sessions.NewManager(sessionsFile)
+	if err != nil {
+		log.Error("Could not initialize session manager", "error", err)
+		os.Exit(1)
+	}
+	sessionManager = manager
+	log.Info("Session manager initialized", "file", sessionsFile)
 
 	s, err := wish.NewServer(
 		wish.WithAddress(net.JoinHostPort(host, port)),
@@ -81,13 +95,33 @@ func main() {
 				return false
 			}
 
-			// Store team info in context for later use
+			// Get remote IP address
+			remoteAddr := ctx.RemoteAddr()
+			ipAddress := remoteAddr.String()
+			if tcpAddr, ok := remoteAddr.(*net.TCPAddr); ok {
+				ipAddress = tcpAddr.IP.String()
+			}
+
+			// Create session for this team
+			session, err := sessionManager.CreateSession(team.ID, team.Name, ipAddress)
+			if err != nil {
+				log.Error("Failed to create session",
+					"team_id", team.ID,
+					"error", err,
+				)
+				return false
+			}
+
+			// Store team info and session token in context for later use
 			ctx.SetValue("team_id", team.ID)
 			ctx.SetValue("team_name", team.Name)
+			ctx.SetValue("session_token", session.Token)
+			ctx.SetValue("session_id", session.ID)
 
 			log.Info("Authentication successful",
 				"team_id", team.ID,
 				"team_name", team.Name,
+				"session_id", session.ID,
 				"key_type", key.Type(),
 			)
 			return true
@@ -111,6 +145,10 @@ func main() {
 
 	<-done
 	log.Info("Stopping SSH server")
+
+	// Stop session manager cleanup
+	sessionManager.Stop()
+
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	if err := s.Shutdown(ctx); err != nil && !errors.Is(err, ssh.ErrServerClosed) {
@@ -122,11 +160,13 @@ func teaHandler(s ssh.Session) (tea.Model, []tea.ProgramOption) {
 	pty, _, _ := s.Pty()
 	renderer := bubbletea.MakeRenderer(s)
 
-	// Get team info from context
+	// Get team info and session from context
 	teamID, _ := s.Context().Value("team_id").(string)
 	teamName, _ := s.Context().Value("team_name").(string)
+	sessionToken, _ := s.Context().Value("session_token").(string)
+	sessionID, _ := s.Context().Value("session_id").(string)
 
-	m := initialModel(pty.Window.Width, pty.Window.Height, renderer, s.User(), teamID, teamName)
+	m := initialModel(pty.Window.Width, pty.Window.Height, renderer, s.User(), teamID, teamName, sessionToken, sessionID)
 	return m, []tea.ProgramOption{tea.WithAltScreen()}
 }
 
@@ -157,31 +197,33 @@ type forecast struct {
 }
 
 type model struct {
-	width        int
-	height       int
-	renderer     *lipgloss.Renderer
-	user         string
-	teamID       string
-	teamName     string
-	showWelcome  bool
-	currentView  view
-	quitting     bool
-	epoch        int
-	phase        string
-	countdown    int
-	mt           int
-	at           int
-	gas          float64
-	score        int
-	payout       string
-	logs         []logEntry
-	protocols    []protocol
-	input        textinput.Model
-	inputMode    bool
-	cmdHistory   []string
-	historyIdx   int
-	suggestions  []string
-	suggestionIdx int
+	width           int
+	height          int
+	renderer        *lipgloss.Renderer
+	user            string
+	teamID          string
+	teamName        string
+	sessionToken    string
+	sessionID       string
+	showWelcome     bool
+	currentView     view
+	quitting        bool
+	epoch           int
+	phase           string
+	countdown       int
+	mt              int
+	at              int
+	gas             float64
+	score           int
+	payout          string
+	logs            []logEntry
+	protocols       []protocol
+	input           textinput.Model
+	inputMode       bool
+	cmdHistory      []string
+	historyIdx      int
+	suggestions     []string
+	suggestionIdx   int
 	showSuggestions bool
 }
 
@@ -239,6 +281,10 @@ var commandRegistry = []commandDef{
 	{
 		name:        "team",
 		subcommands: []string{"info", "add-key", "list-keys"},
+	},
+	{
+		name:        "session",
+		subcommands: []string{"info", "list", "logout", "extend"},
 	},
 	{name: "open"},
 	{name: "help"},
@@ -361,7 +407,7 @@ func tickCmd() tea.Cmd {
 	})
 }
 
-func initialModel(width, height int, renderer *lipgloss.Renderer, user, teamID, teamName string) model {
+func initialModel(width, height int, renderer *lipgloss.Renderer, user, teamID, teamName, sessionToken, sessionID string) model {
 	ti := textinput.New()
 	ti.Placeholder = "Type command... (try: forecast submit --protocol DriftSwap --ev 180 --sd 95)"
 	ti.Focus()
@@ -378,24 +424,26 @@ func initialModel(width, height int, renderer *lipgloss.Renderer, user, teamID, 
 	}
 
 	return model{
-		width:       width,
-		height:      height,
-		renderer:    renderer,
-		user:        user,
-		teamID:      teamID,
-		teamName:    displayName,
-		showWelcome: true,
-		currentView: viewArena,
-		epoch:       3,
-		phase:       "FORECAST",
-		countdown:   738, // 12:18 in seconds
-		mt:          120,
-		at:          75,
-		gas:         0.018,
-		score:       4982,
-		payout:      "$7,000",
-		input:       ti,
-		inputMode:   true,
+		width:        width,
+		height:       height,
+		renderer:     renderer,
+		user:         user,
+		teamID:       teamID,
+		teamName:     displayName,
+		sessionToken: sessionToken,
+		sessionID:    sessionID,
+		showWelcome:  true,
+		currentView:  viewArena,
+		epoch:        3,
+		phase:        "FORECAST",
+		countdown:    738, // 12:18 in seconds
+		mt:           120,
+		at:           75,
+		gas:          0.018,
+		score:        4982,
+		payout:       "$7,000",
+		input:        ti,
+		inputMode:    true,
 		protocols: []protocol{
 			{"DEX", "DriftSwap", "MED", 12000, 2.8, 180, 95, 0.002, nil},
 			{"LEND", "VaultLend", "HIGH", 18000, 3.6, 240, 70, 0.003, nil},
@@ -663,6 +711,8 @@ func (m *model) executeCommand(cmd string) {
 		m.handleDuels(parts)
 	case "team":
 		m.handleTeam(parts)
+	case "session":
+		m.handleSession(parts)
 	case "view", "open":
 		if len(parts) > 1 {
 			m.handleView(parts[1])
@@ -891,6 +941,89 @@ func (m *model) handleTeam(parts []string) {
 	default:
 		m.addLog("err", fmt.Sprintf("Unknown team subcommand: %s", parts[1]), "bad")
 		m.addLog("sys", "Available: team info, team list-keys, team add-key <key>", "muted")
+	}
+}
+
+func (m *model) handleSession(parts []string) {
+	if len(parts) < 2 {
+		m.addLog("err", "Usage: session <info|list|logout|extend>", "bad")
+		return
+	}
+
+	switch parts[1] {
+	case "info":
+		session, err := sessionManager.GetByToken(m.sessionToken)
+		if err != nil {
+			m.addLog("err", fmt.Sprintf("Failed to get session info: %v", err), "bad")
+			return
+		}
+
+		m.addLog("sys", fmt.Sprintf("Session ID: %s", session.ID), "ok")
+		m.addLog("sys", fmt.Sprintf("Token: %s", session.Token), "ok")
+		m.addLog("sys", fmt.Sprintf("Team: %s (%s)", session.TeamName, session.TeamID), "ok")
+		m.addLog("sys", fmt.Sprintf("IP Address: %s", session.IPAddress), "ok")
+		m.addLog("sys", fmt.Sprintf("Created: %s", session.CreatedAt.Format("2006-01-02 15:04:05")), "ok")
+		m.addLog("sys", fmt.Sprintf("Last Activity: %s", session.LastActivity.Format("2006-01-02 15:04:05")), "ok")
+		m.addLog("sys", fmt.Sprintf("Expires: %s", session.ExpiresAt.Format("2006-01-02 15:04:05")), "ok")
+		m.addLog("sys", fmt.Sprintf("Status: %s", session.Status), "ok")
+
+		// Calculate time remaining
+		timeRemaining := time.Until(session.ExpiresAt)
+		if timeRemaining > 0 {
+			mins := int(timeRemaining.Minutes())
+			secs := int(timeRemaining.Seconds()) % 60
+			m.addLog("sys", fmt.Sprintf("Time Remaining: %d min %d sec", mins, secs), "warn")
+		} else {
+			m.addLog("warn", "Session has expired!", "bad")
+		}
+
+	case "list":
+		sessions := sessionManager.ListTeamSessions(m.teamID)
+		m.addLog("sys", fmt.Sprintf("Active sessions for %s:", m.teamName), "ok")
+
+		if len(sessions) == 0 {
+			m.addLog("sys", "No active sessions", "muted")
+			return
+		}
+
+		for i, session := range sessions {
+			status := session.Status
+			if session.IsExpired() {
+				status = "expired"
+			}
+
+			isCurrent := ""
+			if session.ID == m.sessionID {
+				isCurrent = " (current)"
+			}
+
+			m.addLog("sys", fmt.Sprintf("%d. %s%s", i+1, session.ID, isCurrent), "ok")
+			m.addLog("sys", fmt.Sprintf("   IP: %s | Status: %s | Created: %s",
+				session.IPAddress,
+				status,
+				session.CreatedAt.Format("15:04:05"),
+			), "muted")
+		}
+
+	case "logout":
+		if err := sessionManager.LogoutSession(m.sessionToken); err != nil {
+			m.addLog("err", fmt.Sprintf("Failed to logout: %v", err), "bad")
+			return
+		}
+		m.addLog("ok", "Session logged out successfully. Reconnect to start a new session.", "ok")
+
+	case "extend":
+		if err := sessionManager.ExtendSession(m.sessionToken); err != nil {
+			m.addLog("err", fmt.Sprintf("Failed to extend session: %v", err), "bad")
+			return
+		}
+
+		session, _ := sessionManager.GetByToken(m.sessionToken)
+		m.addLog("ok", fmt.Sprintf("Session extended. New expiration: %s", session.ExpiresAt.Format("15:04:05")), "ok")
+
+	default:
+		m.addLog("err", fmt.Sprintf("Unknown session subcommand: %s", parts[1]), "bad")
+		m.addLog("sys", "Available: session info, session list, session logout, session extend", "muted")
 	}
 }
 
@@ -1259,6 +1392,7 @@ func (m model) renderHelp(header, muted lipgloss.Style) string {
 	lines = append(lines, muted.Render("  act --protocol <name> --action <type> --amount <int>"))
 	lines = append(lines, muted.Render("  duels queue --entry <int>"))
 	lines = append(lines, muted.Render("  team info  |  team list-keys  |  team add-key <key>"))
+	lines = append(lines, muted.Render("  session info  |  session list  |  session logout  |  session extend"))
 	lines = append(lines, muted.Render("  view <name>  |  status  |  clear  |  help"))
 	lines = append(lines, "")
 	lines = append(lines, "SCORING")
@@ -1305,6 +1439,13 @@ func (m model) renderWelcome() string {
 	content.WriteString(mutedStyle.Render("             Submit predictions. Execute strategies. Win prizes.\n"))
 	content.WriteString("\n")
 	content.WriteString(mutedStyle.Render(fmt.Sprintf("                           Team ID: %s\n", m.teamID)))
+	content.WriteString("\n")
+	content.WriteString(accentStyle.Render("                     SESSION CREDENTIALS\n"))
+	content.WriteString(mutedStyle.Render(fmt.Sprintf("                Session ID: %s\n", m.sessionID)))
+	content.WriteString(mutedStyle.Render(fmt.Sprintf("                Token: %s\n", m.sessionToken[:16]+"...")))
+	content.WriteString(mutedStyle.Render("                (Use 'session info' for full token)\n"))
+	content.WriteString("\n")
+	content.WriteString(warnStyle.Render("                Session timeout: 30 minutes of inactivity\n"))
 	content.WriteString("\n\n")
 	content.WriteString(mutedStyle.Render("  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"))
 	content.WriteString("\n\n")
