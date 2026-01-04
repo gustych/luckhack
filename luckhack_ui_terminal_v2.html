@@ -444,6 +444,32 @@
         outline: none;
       }
 
+      .suggestions {
+        grid-column: 1 / -1;
+        margin: -6px 0 2px;
+        font-size: 11px;
+        color: var(--muted);
+        border-top: 1px dashed rgba(72, 255, 161, 0.22);
+        padding-top: 6px;
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+
+      .suggestions .hit {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 6px;
+        border-radius: 8px;
+        background: rgba(17, 33, 24, 0.35);
+        border: 1px solid rgba(72, 255, 161, 0.18);
+      }
+
+      .suggestions .score {
+        color: var(--muted2);
+      }
+
       button.action {
         border: 1px solid rgba(72, 255, 161, 0.25);
         border-radius: 12px;
@@ -865,6 +891,7 @@
             <span class="mode-pill" id="mode">mode=TUI</span>
             <button class="action primary" id="run" type="button">run</button>
           </div>
+          <div class="suggestions" id="suggestions"></div>
         </div>
       </footer>
     </div>
@@ -901,6 +928,22 @@
       let historyIndex = -1;
       let pendingPlan = null;
 
+      const commandCatalog = [
+        "forecast submit --protocol DriftSwap --ev 180 --sd 95",
+        "forecast submit --protocol VaultLend --ev 240 --sd 70",
+        "market bid --item OracleQuerySlot --bid 18",
+        "market bid --item HighSignalHint --bid 7",
+        "shop buy --item NoisyHint --protocol HopGate",
+        "duels queue --entry 10",
+        "logs tail",
+        "logs export --format json",
+        "ai suggest \"explain my next move\"",
+        "ai approve plan_x",
+        "broadcast status",
+        "announce_phase",
+        "screen arena",
+        "screen leaderboard",
+      ];
       const prizeLadderUSD = [15000, 10000, 7000, 5000, 4000, 3000, 2000, 1500, 1500, 1000];
       const protocolState = {
         DriftSwap: { pool: 12000, share: 0.028 },
@@ -941,6 +984,50 @@
         row.append(left, right);
         outputEl.appendChild(row);
         outputEl.scrollTop = outputEl.scrollHeight;
+      }
+
+      function scoreFuzzy(input, target) {
+        const a = input.toLowerCase();
+        const b = target.toLowerCase();
+        if (!a) return 0;
+        if (b.startsWith(a)) return 100;
+        if (b.includes(a)) return 80;
+        const dist = levenshtein(a, b);
+        const maxLen = Math.max(a.length, b.length);
+        const sim = 100 - Math.floor((dist * 100) / (maxLen || 1));
+        return Math.max(0, sim);
+      }
+
+      function levenshtein(a, b) {
+        const m = [];
+        for (let i = 0; i <= a.length; i++) m[i] = [i];
+        for (let j = 0; j <= b.length; j++) m[0][j] = j;
+        for (let i = 1; i <= a.length; i++) {
+          for (let j = 1; j <= b.length; j++) {
+            const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+            m[i][j] = Math.min(m[i - 1][j] + 1, m[i][j - 1] + 1, m[i - 1][j - 1] + cost);
+          }
+        }
+        return m[a.length][b.length];
+      }
+
+      function renderSuggestions(input) {
+        const box = document.getElementById("suggestions");
+        if (!box) return;
+        box.innerHTML = "";
+        const query = input.trim();
+        if (!query) return;
+        const hits = commandCatalog
+          .map((c) => ({ cmd: c, score: scoreFuzzy(query, c) }))
+          .filter((h) => h.score >= 55)
+          .sort((a, b) => b.score - a.score)
+          .slice(0, 3);
+        for (const hit of hits) {
+          const span = document.createElement("div");
+          span.className = "hit";
+          span.innerHTML = `<span>${escapeHtml(hit.cmd)}</span><span class="score">${hit.score}</span>`;
+          box.appendChild(span);
+        }
       }
 
       function flash(el) {
@@ -1306,6 +1393,7 @@
         historyIndex = history.length;
         exec(cmd, "manual");
         cmdEl.value = "";
+        renderSuggestions("");
       }
 
       runEl.addEventListener("click", submit);
@@ -1327,6 +1415,19 @@
           cmdEl.value = history[historyIndex] ?? "";
           return;
         }
+        if (e.key === "Tab") {
+          const box = document.getElementById("suggestions");
+          const first = box?.querySelector(".hit span");
+          if (first) {
+            e.preventDefault();
+            cmdEl.value = first.textContent;
+            cmdEl.setSelectionRange(cmdEl.value.length, cmdEl.value.length);
+            renderSuggestions(cmdEl.value);
+          }
+        }
+      });
+      cmdEl.addEventListener("input", (e) => {
+        renderSuggestions(e.target.value || "");
       });
 
       // Global hotkeys
