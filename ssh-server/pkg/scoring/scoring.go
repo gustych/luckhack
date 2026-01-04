@@ -11,6 +11,14 @@ type Card struct {
 	RiskPenalty   float64
 }
 
+// Result captures scoring output with ranking metadata.
+type Result struct {
+	TeamID   string
+	Card     Card
+	Combined int
+	Rank     int
+}
+
 // ProtocolState represents the scoring state of a protocol for a team.
 type ProtocolState struct {
 	Pool        int     // total points available
@@ -61,6 +69,27 @@ func Combined(c Card) int {
 	costPenalty := int(math.Round(c.Cost * 1000)) // 0.001 cost = 1 penalty point
 	riskPenalty := int(math.Round(c.RiskPenalty))
 	return c.GameScore + c.ForecastScore - costPenalty - riskPenalty
+}
+
+// Engine bundles scoring helpers.
+type Engine struct{}
+
+// Score computes the result for a team given input state.
+type Input struct {
+	TeamID    string
+	Protocols []ProtocolState
+	Outcomes  map[string]float64
+	Cost      float64
+	MT        int
+}
+
+func (e *Engine) Score(in Input) Result {
+	card := Calculate(in.Protocols, in.Outcomes, in.Cost, in.MT)
+	return Result{
+		TeamID:   in.TeamID,
+		Card:     card,
+		Combined: Combined(card),
+	}
 }
 
 // TieBreakers returns the ordered tie-break values.
