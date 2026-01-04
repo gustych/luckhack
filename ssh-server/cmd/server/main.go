@@ -1148,6 +1148,10 @@ func (m *model) executeCommand(cmd string) {
 			SessionID: m.sessionID,
 			GameState: m.game,
 			Ledger:    m.ledger,
+			Teams:     teamRegistry,
+			Sessions:  sessionManager,
+			Wallets:   walletRegistry,
+			TeamsFile: teamsFile, SessionsFile: sessionsFile, WalletsFile: walletsFile, LedgerFile: ledgerFile,
 		}
 		if handler := m.cmdRegistry.Handler(cmdName); handler != nil {
 			res, err := m.cmdRegistry.Execute(cmdName, ctx, flags)

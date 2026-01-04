@@ -1,10 +1,12 @@
 package commands
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 type AdminHandler struct{}
@@ -25,11 +27,72 @@ func (h AdminHandler) Execute(ctx Context, flags map[string]string) (CommandResu
 		return CommandResult{}, fmt.Errorf("invalid backup path")
 	}
 
+	type backupBundle struct {
+		Teams     json.RawMessage `json:"teams"`
+		Sessions  json.RawMessage `json:"sessions"`
+		Wallets   json.RawMessage `json:"wallets"`
+		Ledger    json.RawMessage `json:"ledger"`
+		Timestamp time.Time       `json:"timestamp"`
+	}
+
+	backupDir := os.Getenv("BACKUP_DIR")
+	if backupDir == "" {
+		backupDir = "./backups"
+	}
+
 	switch action {
 	case "backup":
-		return CommandResult{Message: fmt.Sprintf("backup created at %s (stub)", file), Level: "ok"}, nil
+		bundle := backupBundle{Timestamp: time.Now()}
+		if data, err := os.ReadFile(ctx.TeamsFile); err == nil {
+			bundle.Teams = data
+		}
+		if data, err := os.ReadFile(ctx.SessionsFile); err == nil {
+			bundle.Sessions = data
+		}
+		if data, err := os.ReadFile(ctx.WalletsFile); err == nil {
+			bundle.Wallets = data
+		}
+		if data, err := os.ReadFile(ctx.LedgerFile); err == nil {
+			bundle.Ledger = data
+		}
+
+		if err := os.MkdirAll(backupDir, 0755); err != nil {
+			return CommandResult{}, fmt.Errorf("make backup dir: %w", err)
+		}
+		full := filepath.Join(backupDir, file)
+		data, err := json.MarshalIndent(bundle, "", "  ")
+		if err != nil {
+			return CommandResult{}, fmt.Errorf("encode bundle: %w", err)
+		}
+		if err := os.WriteFile(full, data, 0600); err != nil {
+			return CommandResult{}, fmt.Errorf("write backup: %w", err)
+		}
+		return CommandResult{Message: fmt.Sprintf("backup created at %s", full), Level: "ok"}, nil
 	case "restore":
-		return CommandResult{Message: fmt.Sprintf("restore from %s (stub)", file), Level: "ok"}, nil
+		full := filepath.Join(backupDir, file)
+		data, err := os.ReadFile(full)
+		if err != nil {
+			return CommandResult{}, fmt.Errorf("read backup: %w", err)
+		}
+		var bundle backupBundle
+		if err := json.Unmarshal(data, &bundle); err != nil {
+			return CommandResult{}, fmt.Errorf("decode backup: %w", err)
+		}
+
+		if len(bundle.Teams) > 0 {
+			_ = os.WriteFile(ctx.TeamsFile, bundle.Teams, 0600)
+		}
+		if len(bundle.Sessions) > 0 {
+			_ = os.WriteFile(ctx.SessionsFile, bundle.Sessions, 0600)
+		}
+		if len(bundle.Wallets) > 0 {
+			_ = os.WriteFile(ctx.WalletsFile, bundle.Wallets, 0600)
+		}
+		if len(bundle.Ledger) > 0 {
+			_ = os.WriteFile(ctx.LedgerFile, bundle.Ledger, 0600)
+		}
+
+		return CommandResult{Message: fmt.Sprintf("restore applied from %s", full), Level: "ok"}, nil
 	default:
 		return CommandResult{}, fmt.Errorf("usage: admin <backup|restore> --file <name>")
 	}
