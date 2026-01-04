@@ -578,7 +578,384 @@ Ship an MCP server (Dockerized) that mounts into Discord to: announce phases, an
 
 ---
 
-### 8. WebSocket Leaderboard (DEFERRED)
+### 8. ETH Payment Integration
+
+**Priority:** HIGH | **Effort:** 4 days | **Impact:** Enables trustless, on-chain payment verification
+
+#### Problem
+Current payment verification is manual: admin checks bank transfer then runs `payment verify <team_id>`. This creates bottlenecks, requires trust, and scales poorly for 200+ teams.
+
+#### Solution
+Accept ETH payments directly to a LuckHack wallet. Auto-detect payments via on-chain monitoring and mark teams as verified without manual intervention.
+
+#### Why ETH
+| Criterion | ETH |
+|-----------|-----|
+| Native to EVM | Teams already bind EVM wallets |
+| Liquidity | Highest liquidity EVM asset, all exchanges |
+| No counterparty | Decentralized, no issuer risk (unlike USDC/USDT) |
+| Simplicity | No token approvals, native transfers |
+| L2 ready | Cheap on Base/Arbitrum (~$0.01 per tx) |
+
+**Tradeoff**: Price volatility. Mitigated by:
+- Converting to stablecoin immediately upon receipt
+- Pricing entry in USD, accepting ETH equivalent at payment time
+- Holding prize pool in stablecoin, converting to ETH at payout
+
+#### Architecture
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                     ETH Payment Flow                            │
+├─────────────────────────────────────────────────────────────────┤
+│                                                                 │
+│  Team                    LuckHack                    Chain      │
+│   │                         │                          │        │
+│   │  1. wallet bind 0x...   │                          │        │
+│   │────────────────────────>│                          │        │
+│   │                         │                          │        │
+│   │  2. payment info        │                          │        │
+│   │<────────────────────────│                          │        │
+│   │   (amount, address,     │                          │        │
+│   │    reference memo)      │                          │        │
+│   │                         │                          │        │
+│   │  3. send ETH            │                          │        │
+│   │─────────────────────────┼─────────────────────────>│        │
+│   │                         │                          │        │
+│   │                         │  4. detect tx (polling)  │        │
+│   │                         │<─────────────────────────│        │
+│   │                         │                          │        │
+│   │  5. auto-verify         │                          │        │
+│   │<────────────────────────│                          │        │
+│   │   "Payment confirmed"   │                          │        │
+│                                                                 │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+#### Implementation
+
+**File:** `ssh-server/pkg/payments/eth.go`
+
+```go
+package payments
+
+import (
+    "context"
+    "math/big"
+    "time"
+
+    "github.com/ethereum/go-ethereum/common"
+    "github.com/ethereum/go-ethereum/ethclient"
+)
+
+type ETHPaymentMonitor struct {
+    client          *ethclient.Client
+    receiverAddress common.Address
+    entryFeeWei     *big.Int           // Entry fee in wei
+    pendingPayments map[string]Payment // teamID -> expected payment
+    confirmed       map[string]TxInfo  // teamID -> confirmation
+    pollInterval    time.Duration
+}
+
+type Payment struct {
+    TeamID        string
+    WalletAddress common.Address
+    AmountWei     *big.Int
+    CreatedAt     time.Time
+    ExpiresAt     time.Time    // Payment window (e.g., 24h)
+    USDAmount     float64      // Original USD amount
+    ETHPrice      float64      // ETH/USD at quote time
+}
+
+type TxInfo struct {
+    TxHash      common.Hash
+    BlockNumber uint64
+    Amount      *big.Int
+    Timestamp   time.Time
+}
+
+func NewETHPaymentMonitor(rpcURL, receiverAddr string, entryFeeUSD float64) (*ETHPaymentMonitor, error) {
+    client, err := ethclient.Dial(rpcURL)
+    if err != nil {
+        return nil, err
+    }
+
+    return &ETHPaymentMonitor{
+        client:          client,
+        receiverAddress: common.HexToAddress(receiverAddr),
+        pendingPayments: make(map[string]Payment),
+        confirmed:       make(map[string]TxInfo),
+        pollInterval:    15 * time.Second,
+    }, nil
+}
+
+// QuotePayment generates payment details for a team
+func (m *ETHPaymentMonitor) QuotePayment(teamID, walletAddr string, usdAmount float64) (Payment, error) {
+    ethPrice, err := m.fetchETHPrice()
+    if err != nil {
+        return Payment{}, err
+    }
+
+    ethAmount := usdAmount / ethPrice
+    amountWei := toWei(ethAmount)
+
+    payment := Payment{
+        TeamID:        teamID,
+        WalletAddress: common.HexToAddress(walletAddr),
+        AmountWei:     amountWei,
+        CreatedAt:     time.Now(),
+        ExpiresAt:     time.Now().Add(24 * time.Hour),
+        USDAmount:     usdAmount,
+        ETHPrice:      ethPrice,
+    }
+
+    m.pendingPayments[teamID] = payment
+    return payment, nil
+}
+
+// StartMonitoring polls for incoming payments
+func (m *ETHPaymentMonitor) StartMonitoring(ctx context.Context, onConfirm func(teamID string, tx TxInfo)) {
+    ticker := time.NewTicker(m.pollInterval)
+    defer ticker.Stop()
+
+    for {
+        select {
+        case <-ctx.Done():
+            return
+        case <-ticker.C:
+            m.checkPendingPayments(onConfirm)
+        }
+    }
+}
+
+func (m *ETHPaymentMonitor) checkPendingPayments(onConfirm func(teamID string, tx TxInfo)) {
+    for teamID, payment := range m.pendingPayments {
+        // Skip expired payments
+        if time.Now().After(payment.ExpiresAt) {
+            delete(m.pendingPayments, teamID)
+            continue
+        }
+
+        // Check for matching transaction
+        tx, found := m.findMatchingTx(payment)
+        if found {
+            m.confirmed[teamID] = tx
+            delete(m.pendingPayments, teamID)
+            onConfirm(teamID, tx)
+        }
+    }
+}
+
+func (m *ETHPaymentMonitor) findMatchingTx(payment Payment) (TxInfo, bool) {
+    // Query recent blocks for transfers to receiver from expected wallet
+    // Match by: sender address, receiver address, amount (with tolerance)
+    // Implementation uses eth_getLogs or block scanning
+
+    // Tolerance: accept 99.5% to 100.5% of expected amount
+    minAmount := new(big.Int).Mul(payment.AmountWei, big.NewInt(995))
+    minAmount.Div(minAmount, big.NewInt(1000))
+
+    maxAmount := new(big.Int).Mul(payment.AmountWei, big.NewInt(1005))
+    maxAmount.Div(maxAmount, big.NewInt(1000))
+
+    // ... block scanning logic ...
+
+    return TxInfo{}, false
+}
+
+func (m *ETHPaymentMonitor) fetchETHPrice() (float64, error) {
+    // Fetch from Chainlink oracle or CoinGecko API
+    // Cache for 5 minutes to avoid rate limits
+    return 3500.0, nil // placeholder
+}
+
+func toWei(eth float64) *big.Int {
+    // Convert ETH to wei (1 ETH = 10^18 wei)
+    weiPerEth := new(big.Float).SetInt(big.NewInt(1e18))
+    ethFloat := new(big.Float).SetFloat64(eth)
+    weiFloat := new(big.Float).Mul(ethFloat, weiPerEth)
+
+    wei := new(big.Int)
+    weiFloat.Int(wei)
+    return wei
+}
+```
+
+**File:** `ssh-server/pkg/payments/config.go`
+
+```go
+package payments
+
+type Config struct {
+    // Chain configuration
+    ChainID         int64  // 1 = mainnet, 8453 = Base, 42161 = Arbitrum
+    RPCURL          string // e.g., "https://mainnet.base.org"
+    ReceiverAddress string // LuckHack treasury wallet
+
+    // Pricing
+    EntryFeeUSD     float64       // e.g., 100.0
+    PriceQuoteTTL   time.Duration // How long a quote is valid
+    PaymentWindow   time.Duration // Time to complete payment
+
+    // Monitoring
+    PollInterval    time.Duration // How often to check chain
+    Confirmations   int           // Required block confirmations
+
+    // Fallback
+    ManualOverride  bool // Allow admin manual verification
+}
+
+var DefaultConfig = Config{
+    ChainID:         8453,           // Base
+    RPCURL:          "https://mainnet.base.org",
+    EntryFeeUSD:     100.0,
+    PriceQuoteTTL:   5 * time.Minute,
+    PaymentWindow:   24 * time.Hour,
+    PollInterval:    15 * time.Second,
+    Confirmations:   12,             // ~3 minutes on Base
+    ManualOverride:  true,
+}
+```
+
+**SSH Command Integration:**
+
+```go
+// In handlePayment command
+func (m *model) handlePayment(args []string) {
+    if len(args) < 1 {
+        m.addLog("[err] Usage: payment quote | payment status | payment verify")
+        return
+    }
+
+    switch args[0] {
+    case "quote":
+        // Generate ETH payment quote
+        payment, err := m.paymentMonitor.QuotePayment(m.teamID, m.walletAddr, 100.0)
+        if err != nil {
+            m.addLog(fmt.Sprintf("[err] Failed to generate quote: %v", err))
+            return
+        }
+
+        m.addLog("[info] ETH Payment Quote Generated")
+        m.addLog(fmt.Sprintf("  Amount: %.6f ETH ($%.2f @ $%.2f/ETH)",
+            weiToEth(payment.AmountWei), payment.USDAmount, payment.ETHPrice))
+        m.addLog(fmt.Sprintf("  Send to: %s", m.paymentMonitor.receiverAddress.Hex()))
+        m.addLog(fmt.Sprintf("  From: %s (your bound wallet)", payment.WalletAddress.Hex()))
+        m.addLog(fmt.Sprintf("  Expires: %s", payment.ExpiresAt.Format(time.RFC3339)))
+        m.addLog("[info] Payment will be auto-detected within 2 minutes of confirmation")
+
+    case "status":
+        if tx, ok := m.paymentMonitor.confirmed[m.teamID]; ok {
+            m.addLog("[success] Payment verified")
+            m.addLog(fmt.Sprintf("  Tx: %s", tx.TxHash.Hex()))
+            m.addLog(fmt.Sprintf("  Block: %d", tx.BlockNumber))
+        } else if _, pending := m.paymentMonitor.pendingPayments[m.teamID]; pending {
+            m.addLog("[info] Payment pending, awaiting on-chain confirmation")
+        } else {
+            m.addLog("[info] No payment quote found. Run 'payment quote' first")
+        }
+    }
+}
+```
+
+#### Recommended Chain: Base
+
+| Factor | Base | Ethereum Mainnet |
+|--------|------|------------------|
+| Tx fee | ~$0.01 | ~$2-10 |
+| Confirmation time | ~2 seconds | ~12 seconds |
+| Coinbase integration | Native | Via bridge |
+| RPC availability | Free public RPCs | Requires Infura/Alchemy |
+| ETH liquidity | Same as mainnet | Highest |
+
+**Recommendation**: Use Base for lower fees and faster confirmations. Teams can bridge from mainnet if needed.
+
+#### Prize Distribution
+
+```go
+// File: ssh-server/pkg/payments/payout.go
+
+type Payout struct {
+    TeamID    string
+    Wallet    common.Address
+    Rank      int
+    USDAmount float64
+    ETHAmount *big.Int
+    TxHash    common.Hash
+    Status    string // pending, sent, confirmed
+}
+
+func (m *ETHPaymentMonitor) DistributePrizes(payouts []Payout, privateKey *ecdsa.PrivateKey) error {
+    for _, payout := range payouts {
+        // Build transaction
+        tx := types.NewTransaction(
+            nonce,
+            payout.Wallet,
+            payout.ETHAmount,
+            21000,       // gas limit for simple transfer
+            gasPrice,
+            nil,
+        )
+
+        // Sign and send
+        signedTx, err := types.SignTx(tx, types.NewEIP155Signer(chainID), privateKey)
+        if err != nil {
+            return err
+        }
+
+        err = m.client.SendTransaction(context.Background(), signedTx)
+        if err != nil {
+            return err
+        }
+
+        log.Printf("Sent %s ETH to %s (rank %d): tx %s",
+            weiToEth(payout.ETHAmount), payout.Wallet.Hex(), payout.Rank, signedTx.Hash().Hex())
+    }
+    return nil
+}
+```
+
+#### Security Considerations
+
+| Risk | Mitigation |
+|------|------------|
+| Price manipulation | Use Chainlink oracle, not single exchange |
+| Double-spend attack | Require 12+ confirmations before verification |
+| Replay attacks | Check tx hasn't been claimed by another team |
+| Key compromise | Use multisig for treasury, cold storage for reserves |
+| Front-running | Payment amount includes unique dust (e.g., $100.0037) |
+
+#### Environment Variables
+
+```bash
+# .env.payments
+ETH_RPC_URL=https://mainnet.base.org
+ETH_RECEIVER_ADDRESS=0x742d35Cc6634C0532925a3b844Bc9e7595f...
+ETH_ENTRY_FEE_USD=100.0
+ETH_CHAIN_ID=8453
+ETH_CONFIRMATIONS=12
+ETH_POLL_INTERVAL=15s
+
+# For prize distribution (keep secure)
+ETH_PAYOUT_PRIVATE_KEY=  # Load from secrets manager, not env
+```
+
+#### Acceptance Criteria
+
+- [ ] `payment quote` generates ETH amount from USD entry fee
+- [ ] Quote includes: amount, receiver address, expiry time
+- [ ] Payment monitor detects incoming ETH transfers
+- [ ] Auto-verification within 2 minutes of 12 confirmations
+- [ ] `payment status` shows pending/confirmed state
+- [ ] Manual override still works for edge cases
+- [ ] Prize distribution sends ETH to winner wallets
+- [ ] All transactions logged to audit trail
+- [ ] Chainlink oracle integration for ETH/USD price
+- [ ] Works on Base L2 (primary) and Ethereum mainnet (fallback)
+
+---
+
+### 9. WebSocket Leaderboard (DEFERRED)
 
 **Priority:** LOW | **Effort:** 5 days | **Impact:** Nice-to-have for spectators
 
