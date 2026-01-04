@@ -161,5 +161,5 @@ ALTER TABLE teams ADD COLUMN IF NOT EXISTS login_token TEXT;
 
 -- Seed Demo User
 INSERT INTO teams (id, name, email, login_token, status)
-VALUES ('play', 'Demo Player', 'demo@luckhack.ch', 'luckhack', 'active')
-ON CONFLICT (id) DO UPDATE SET login_token = 'luckhack', status = 'active';
+VALUES ('play', 'Demo Player', 'demo@luckhack.ch', 'demo', 'active')
+ON CONFLICT (id) DO UPDATE SET login_token = 'demo', status = 'active';
