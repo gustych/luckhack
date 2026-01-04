@@ -1,0 +1,825 @@
+# LuckHack Feature Upgrade Plan v4
+
+> **Last Updated:** 2026-01-04
+> **Focus:** User Experience & Security Enhancements
+> **Status:** Post-Security Foundation (4/4 security features complete)
+
+---
+
+## Executive Summary
+
+LuckHack has completed its security foundation with team registration, session management, wallet binding, and input validation. The codebase is approximately **30% complete** toward MVP. This document outlines the next phase of development with a focus on:
+
+1. **Game Engine** (blocking for any real gameplay)
+2. **UX Quick Wins** (reduce friction, increase clarity)
+3. **Security Hardening** (production readiness)
+4. **Feature Evaluation** (proposed features assessment)
+
+---
+
+## Current State Overview
+
+### Implemented (Security Foundation)
+
+| Feature | Status | Lines | Key Capabilities |
+|---------|--------|-------|------------------|
+| Team Registration | Complete | 268 | SSH key binding, team IDs, status management |
+| Session Management | Complete | 409 | 30-min timeout, tokens, cleanup goroutine |
+| Wallet Binding | Complete | 417 | EVM validation, payment status, audit trail |
+| Input Validation | Complete | 546 | Injection protection, rate limiting, length checks |
+| Command Autocomplete | Complete | ~200 | TAB completion, fuzzy suggestions, flag hints |
+
+### NOT Implemented (Critical Gaps)
+
+| Component | Impact | Current State |
+|-----------|--------|---------------|
+| Protocol Simulators | BLOCKING | Only hardcoded names, no logic |
+| Scoring Engine | BLOCKING | No ForecastScore, GameScore, CombinedScore |
+| Epoch Settlement | BLOCKING | Phase timer exists but doesn't settle |
+| Token Economy | HIGH | No AT/MT ledger, no auctions, no bounties |
+| Database | MEDIUM | JSON files only, no PostgreSQL |
+| Payment Integration | MEDIUM | Status tracked but not enforced or integrated |
+
+---
+
+## Proposed Features Evaluation
+
+### Original Proposal Assessment
+
+| Impact | Effort | Feature | Status | Recommendation |
+|--------|--------|---------|--------|----------------|
+| High | Low | Command palette + fuzzy search | PARTIAL | Keep current TAB completion, add fuzzy matching |
+| High | Low | Animated phase countdown | NOT STARTED | Implement after scoring works |
+| High | Low | Tooltips/glossary for terms | NOT STARTED | HIGH PRIORITY: Add to help system |
+| High | Medium | Live leaderboard via WebSocket | PREMATURE | Defer to V2 (requires scoring first) |
+| High | Medium | Interactive TUI demo | NOT STARTED | Good for marketing, build sandbox mode |
+| High | Medium | AI suggest command with streaming | PREMATURE | Defer post-launch (cost concerns) |
+
+### Updated Priority Assessment
+
+```
+PHASE 1 (WEEKS 1-3): GAME ENGINE [BLOCKING]
+├── Protocol Simulators (5 days)
+├── Scoring Engine (4 days)
+├── Epoch Settlement (3 days)
+└── Game State Model (2 days)
+
+PHASE 2 (WEEKS 4-5): UX QUICK WINS [PARALLEL]
+├── Tooltips/Glossary (2 days) ← HIGH VALUE
+├── Animated Phase Countdown (1 day)
+├── Fuzzy Command Search (1 day)
+├── Onboarding Checklist (2 days)
+└── Action Feedback Loop (2 days)
+
+PHASE 3 (WEEKS 6-7): TOKEN ECONOMY
+├── AT/MT Ledger (2 days)
+├── Auction House (2 days)
+├── Bounty Board (2 days)
+└── Duel System (2 days)
+
+PHASE 4 (WEEK 8): ADMIN & POLISH
+├── Admin Commands (3 days)
+├── Interactive Demo Mode (2 days)
+└── Monitoring Dashboard (2 days)
+
+PHASE 5 (POST-MVP): ADVANCED FEATURES
+├── WebSocket Leaderboard
+├── AI Suggest with Streaming
+├── Database Migration (PostgreSQL)
+└── Multi-tenancy
+```
+
+---
+
+## Detailed Feature Specifications
+
+### 1. Tooltips & Glossary System
+
+**Priority:** HIGH | **Effort:** 2 days | **Impact:** Reduces onboarding friction by 50%
+
+#### Problem
+New players encounter unfamiliar terms: ForecastScore, GameScore, Cost, Risk, AT, MT, tie-breakers, pools. Current help view is minimal.
+
+#### Solution
+Add interactive glossary accessible via `glossary` command and inline tooltips in help.
+
+#### Implementation
+
+**File:** `ssh-server/pkg/glossary/glossary.go`
+
+```go
+type Term struct {
+    Name        string
+    Short       string   // 1-line definition
+    Long        string   // Full explanation
+    Examples    []string
+    RelatedTo   []string // Links to other terms
+    Category    string   // scoring, economy, gameplay
+}
+
+var Glossary = map[string]Term{
+    "ForecastScore": {
+        Name:  "ForecastScore",
+        Short: "Points earned from prediction accuracy",
+        Long:  "Calculated using log scoring rules. Rewards calibrated uncertainty (narrow SD when correct, wide SD when uncertain).",
+        Examples: []string{
+            "forecast submit --protocol DriftSwap --ev 180 --sd 95",
+            "High ForecastScore = accurate predictions with appropriate confidence",
+        },
+        RelatedTo: []string{"GameScore", "CombinedScore", "SD"},
+        Category:  "scoring",
+    },
+    "GameScore": {
+        Name:  "GameScore",
+        Short: "Points - Cost - Risk penalty",
+        Long:  "GameScore = Points - λ*Cost - ρ*Risk. Rewards efficient point accumulation with low transaction costs and low fragility.",
+        Examples: []string{"Maximize points while minimizing gas costs"},
+        RelatedTo: []string{"ForecastScore", "Cost", "Risk"},
+        Category:  "scoring",
+    },
+    // ... 20+ more terms
+}
+```
+
+**Commands:**
+- `glossary` - Show all terms by category
+- `glossary <term>` - Show detailed definition
+- `glossary search <query>` - Fuzzy search terms
+
+**Help Integration:**
+Add `[?]` markers in help text that link to glossary entries.
+
+#### Acceptance Criteria
+- [ ] 20+ terms defined with short and long descriptions
+- [ ] `glossary` command shows categorized list
+- [ ] `glossary <term>` shows full definition with examples
+- [ ] Help view includes `[?]` markers for key terms
+- [ ] Fuzzy search finds terms by partial match
+
+---
+
+### 2. Animated Phase Countdown
+
+**Priority:** MEDIUM | **Effort:** 1 day | **Impact:** Increases urgency and engagement
+
+#### Problem
+Current countdown is static text. Players don't feel time pressure or phase transitions.
+
+#### Solution
+Add animated countdown with color changes and phase transition effects.
+
+#### Implementation
+
+**File:** `ssh-server/cmd/server/main.go` (update renderStatusBar)
+
+```go
+func (m model) renderAnimatedCountdown() string {
+    remaining := m.phaseEndTime.Sub(time.Now())
+
+    // Color based on urgency
+    var style lipgloss.Style
+    switch {
+    case remaining < 30*time.Second:
+        // Blinking red for final 30 seconds
+        if time.Now().Second()%2 == 0 {
+            style = lipgloss.NewStyle().Foreground(lipgloss.Color("#FF0000")).Bold(true)
+        } else {
+            style = lipgloss.NewStyle().Foreground(lipgloss.Color("#880000"))
+        }
+    case remaining < 2*time.Minute:
+        // Yellow warning
+        style = lipgloss.NewStyle().Foreground(lipgloss.Color("#FFAA00"))
+    default:
+        // Normal green
+        style = lipgloss.NewStyle().Foreground(lipgloss.Color("#00FF00"))
+    }
+
+    // Format with animation frames
+    frames := []string{"◐", "◓", "◑", "◒"}
+    frame := frames[time.Now().Second()%4]
+
+    return style.Render(fmt.Sprintf("%s %02d:%02d", frame, int(remaining.Minutes()), int(remaining.Seconds())%60))
+}
+```
+
+**Phase Transition Effect:**
+```go
+func (m model) renderPhaseTransition() string {
+    // Show for 3 seconds after phase change
+    if time.Since(m.lastPhaseChange) < 3*time.Second {
+        return lipgloss.NewStyle().
+            Background(lipgloss.Color("#FFAA00")).
+            Foreground(lipgloss.Color("#000000")).
+            Bold(true).
+            Padding(0, 2).
+            Render(fmt.Sprintf(">>> %s PHASE STARTED <<<", m.phase))
+    }
+    return ""
+}
+```
+
+#### Acceptance Criteria
+- [ ] Countdown shows spinning animation
+- [ ] Color changes: green → yellow (2min) → red (30sec)
+- [ ] Final 30 seconds: blinking effect
+- [ ] Phase transition shows banner for 3 seconds
+- [ ] Sound/bell optional (terminal bell character)
+
+---
+
+### 3. Fuzzy Command Search
+
+**Priority:** LOW | **Effort:** 1 day | **Impact:** Convenience for power users
+
+#### Problem
+Current TAB completion requires exact prefix match. Users who mistype get no suggestions.
+
+#### Solution
+Add fuzzy matching algorithm (Levenshtein distance) to autocomplete.
+
+#### Implementation
+
+**File:** `ssh-server/pkg/fuzzy/fuzzy.go`
+
+```go
+package fuzzy
+
+// Score returns similarity score 0-100
+func Score(input, target string) int {
+    input = strings.ToLower(input)
+    target = strings.ToLower(target)
+
+    // Exact prefix match = 100
+    if strings.HasPrefix(target, input) {
+        return 100
+    }
+
+    // Contains match = 80
+    if strings.Contains(target, input) {
+        return 80
+    }
+
+    // Levenshtein distance for typo tolerance
+    distance := levenshtein(input, target)
+    maxLen := max(len(input), len(target))
+    if maxLen == 0 {
+        return 0
+    }
+
+    similarity := 100 - (distance * 100 / maxLen)
+    return max(0, similarity)
+}
+
+// Match returns all matches above threshold, sorted by score
+func Match(input string, candidates []string, threshold int) []string {
+    type scored struct {
+        value string
+        score int
+    }
+
+    var matches []scored
+    for _, c := range candidates {
+        score := Score(input, c)
+        if score >= threshold {
+            matches = append(matches, scored{c, score})
+        }
+    }
+
+    // Sort by score descending
+    sort.Slice(matches, func(i, j int) bool {
+        return matches[i].score > matches[j].score
+    })
+
+    result := make([]string, len(matches))
+    for i, m := range matches {
+        result[i] = m.value
+    }
+    return result
+}
+```
+
+**Integration:**
+```go
+// In getAutocomplete, replace prefix matching with fuzzy
+suggestions := fuzzy.Match(lastToken, commands, 60) // 60% threshold
+```
+
+#### Acceptance Criteria
+- [ ] "forcast" matches "forecast" (typo tolerance)
+- [ ] "mkt" matches "market" (abbreviation)
+- [ ] Suggestions sorted by relevance score
+- [ ] Threshold configurable (default 60%)
+- [ ] Performance: <10ms for 100 candidates
+
+---
+
+### 4. Onboarding Checklist
+
+**Priority:** HIGH | **Effort:** 2 days | **Impact:** Reduces drop-off by 40%
+
+#### Problem
+New players connect but don't know what to do first. No clear guidance on wallet binding, payment, or first actions.
+
+#### Solution
+Add pre-game checklist view shown on first connection.
+
+#### Implementation
+
+**New View:** `onboarding`
+
+```go
+func (m model) renderOnboarding() string {
+    checks := []struct {
+        name    string
+        done    bool
+        command string
+    }{
+        {"Team registered", m.teamID != "", "Already done via registration"},
+        {"SSH key authenticated", true, "You're connected!"},
+        {"Wallet bound", m.walletBound, "wallet bind <address>"},
+        {"Payment verified", m.paymentVerified, "Contact admin after payment"},
+        {"Read the rules", m.hasViewedHelp, "Press ? for help"},
+    }
+
+    var sb strings.Builder
+    sb.WriteString(titleStyle.Render("PRE-GAME CHECKLIST"))
+    sb.WriteString("\n\n")
+
+    allDone := true
+    for _, c := range checks {
+        icon := "[ ]"
+        style := mutedStyle
+        if c.done {
+            icon = "[✓]"
+            style = successStyle
+        } else {
+            allDone = false
+        }
+        sb.WriteString(style.Render(fmt.Sprintf("%s %s\n    → %s\n\n", icon, c.name, c.command)))
+    }
+
+    if allDone {
+        sb.WriteString(highlightStyle.Render("\n🎮 You're ready to play! Press 'a' to view the arena.\n"))
+    } else {
+        sb.WriteString(warningStyle.Render("\n⚠️  Complete all items above before gameplay begins.\n"))
+    }
+
+    return sb.String()
+}
+```
+
+**Auto-show Logic:**
+```go
+// Show onboarding on first connection if checklist incomplete
+if m.isFirstConnection && !m.checklistComplete() {
+    m.currentView = "onboarding"
+}
+```
+
+#### Acceptance Criteria
+- [ ] Checklist shows on first connection
+- [ ] Each item shows status (done/not done)
+- [ ] Each item shows how to complete it
+- [ ] "Ready to play" message when all complete
+- [ ] Can skip with 'q' or proceed to arena with 'a'
+
+---
+
+### 5. Action Feedback Loop
+
+**Priority:** HIGH | **Effort:** 2 days | **Impact:** Makes gameplay feel responsive
+
+#### Problem
+Commands are accepted but nothing visibly changes. Demo data is static. Players don't see effect of actions.
+
+#### Solution
+Show immediate feedback in log panel and update relevant UI elements.
+
+#### Implementation
+
+**Enhanced Log Messages:**
+```go
+type LogEntry struct {
+    Time     time.Time
+    Type     string // info, success, warning, error, action
+    Message  string
+    Details  map[string]string // Structured data
+}
+
+func (m *model) logAction(action string, details map[string]string) {
+    entry := LogEntry{
+        Time:    time.Now(),
+        Type:    "action",
+        Message: action,
+        Details: details,
+    }
+
+    // Format with details
+    msg := fmt.Sprintf("[act] %s", action)
+    for k, v := range details {
+        msg += fmt.Sprintf(" | %s: %s", k, v)
+    }
+
+    m.addLog(msg)
+}
+
+// Usage in forecast handler
+func (m *model) handleForecast(args []string) {
+    // ... validation ...
+
+    m.logAction("Forecast submitted", map[string]string{
+        "protocol": protocol,
+        "ev":       ev,
+        "sd":       sd,
+        "cost":     "0.001 gas",
+        "position": "3/47 teams on this protocol",
+    })
+
+    // Update UI state
+    m.forecasts[protocol] = Forecast{EV: ev, SD: sd}
+    m.budgetAT -= 0.001
+}
+```
+
+**Visual Feedback:**
+```go
+// Flash effect on updated values
+func (m model) renderBudget() string {
+    style := normalStyle
+    if time.Since(m.lastBudgetChange) < 2*time.Second {
+        style = flashStyle // Yellow background briefly
+    }
+    return style.Render(fmt.Sprintf("AT: %.3f", m.budgetAT))
+}
+```
+
+#### Acceptance Criteria
+- [ ] Every command shows result in log
+- [ ] Log shows cost/effect of action
+- [ ] Budget updates visually after spending
+- [ ] Flash/highlight on changed values
+- [ ] Position shown relative to other teams
+
+---
+
+### 6. Interactive Demo Mode
+
+**Priority:** MEDIUM | **Effort:** 2 days | **Impact:** Marketing and onboarding
+
+#### Problem
+Cannot demonstrate gameplay without real tournament. Need sandbox for sponsors and new users.
+
+#### Solution
+Add `--demo` flag that runs with simulated protocols and instant settlement.
+
+#### Implementation
+
+**Demo Mode Initialization:**
+```bash
+./luckhack-ssh --demo --port 2223
+```
+
+**Demo Characteristics:**
+- Pre-populated teams (5 AI opponents)
+- Fast epochs (2 minutes instead of hours)
+- Simulated protocol responses
+- No wallet/payment requirements
+- Clearly marked as "DEMO MODE" in UI
+
+**File:** `ssh-server/cmd/server/demo.go`
+
+```go
+func initDemoMode(m *model) {
+    m.isDemo = true
+    m.demoLabel = "🎮 DEMO MODE - Not for real competition"
+
+    // Add simulated competitors
+    m.demoTeams = []DemoTeam{
+        {Name: "AlphaQuants", Strategy: "aggressive"},
+        {Name: "BayesBandits", Strategy: "conservative"},
+        {Name: "DataDrifters", Strategy: "random"},
+        {Name: "EntropyEdge", Strategy: "contrarian"},
+        {Name: "ForecastFox", Strategy: "copycat"},
+    }
+
+    // Speed up time
+    m.epochDuration = 2 * time.Minute
+    m.phaseDuration = 40 * time.Second
+
+    // Disable payment checks
+    m.skipPaymentCheck = true
+}
+```
+
+#### Acceptance Criteria
+- [ ] `--demo` flag starts demo mode
+- [ ] Clear "DEMO MODE" banner in UI
+- [ ] 5 AI competitors with different strategies
+- [ ] Fast epochs (2 min vs hours)
+- [ ] No wallet/payment requirements
+- [ ] Leaderboard updates with simulated scores
+
+---
+
+### 7. WebSocket Leaderboard (DEFERRED)
+
+**Priority:** LOW | **Effort:** 5 days | **Impact:** Nice-to-have for spectators
+
+#### Why Deferred
+- Requires scoring engine first (not implemented)
+- Adds infrastructure complexity (WebSocket server)
+- Limited value without real competition data
+- Can use polling as interim solution
+
+#### Future Implementation Notes
+```
+- Use gorilla/websocket for Go
+- Broadcast on score changes only (not polling)
+- Authentication via session token
+- Consider Server-Sent Events as simpler alternative
+- Rate limit updates to 1/second max
+```
+
+**Revisit:** After Phase 3 (Token Economy) complete
+
+---
+
+### 8. AI Suggest Command (DEFERRED)
+
+**Priority:** LOW | **Effort:** 10+ days | **Impact:** Advanced feature, high cost
+
+#### Why Deferred
+- LLM API costs significant ($0.01-0.10 per suggestion)
+- Fairness concerns (AI advantage for teams who use it)
+- Requires token economy for credit allocation
+- Streaming adds complexity
+- Edge cases: what if AI suggests invalid command?
+
+#### Future Implementation Notes
+```
+- Use Claude API with streaming
+- Credit limit: 10 suggestions per team per epoch
+- Approval workflow: ai suggest → ai approve <plan_id>
+- Log all AI interactions for audit
+- Consider "AI tier" as separate competition class
+```
+
+**Revisit:** Post-launch, based on user demand
+
+---
+
+## Security Enhancements
+
+### Immediate (Pre-Production)
+
+#### 1. Payment Enforcement Gate
+**File:** `ssh-server/cmd/server/main.go`
+
+```go
+// Add to ALL gameplay commands
+func requirePayment(m *model) error {
+    if !m.paymentVerified {
+        return fmt.Errorf("payment required: use 'wallet bind' and contact admin for verification")
+    }
+    return nil
+}
+
+// In handleForecast, handleMarket, handleAct, handleDuels:
+if err := requirePayment(&m); err != nil {
+    m.addLog(fmt.Sprintf("[err] %s", err))
+    return m, nil
+}
+```
+
+#### 2. Constant-Time Token Comparison
+**File:** `ssh-server/pkg/sessions/sessions.go`
+
+```go
+import "crypto/subtle"
+
+func (r *Registry) ValidateToken(token string) (*Session, error) {
+    r.mu.RLock()
+    defer r.mu.RUnlock()
+
+    for _, session := range r.sessions {
+        // Use constant-time comparison to prevent timing attacks
+        if subtle.ConstantTimeCompare([]byte(session.Token), []byte(token)) == 1 {
+            return session, nil
+        }
+    }
+    return nil, ErrSessionNotFound
+}
+```
+
+#### 3. IP-Based Rate Limiting
+**File:** `ssh-server/pkg/validation/ratelimit.go`
+
+```go
+type IPRateLimiter struct {
+    mu       sync.RWMutex
+    counters map[string]*SlidingWindow
+    limit    int           // requests per window
+    window   time.Duration // window size
+}
+
+func (l *IPRateLimiter) Allow(ip string) bool {
+    l.mu.Lock()
+    defer l.mu.Unlock()
+
+    if _, exists := l.counters[ip]; !exists {
+        l.counters[ip] = NewSlidingWindow(l.window)
+    }
+
+    return l.counters[ip].Add() <= l.limit
+}
+```
+
+#### 4. Audit Log Integrity
+**File:** `ssh-server/pkg/audit/audit.go`
+
+```go
+type AuditEntry struct {
+    ID        string    `json:"id"`
+    Timestamp time.Time `json:"timestamp"`
+    TeamID    string    `json:"team_id"`
+    Action    string    `json:"action"`
+    Details   string    `json:"details"`
+    Hash      string    `json:"hash"`      // SHA-256 of previous entry + this entry
+    PrevHash  string    `json:"prev_hash"` // Chain integrity
+}
+
+func (a *AuditLog) Append(entry AuditEntry) error {
+    // Calculate hash chain
+    entry.PrevHash = a.lastHash
+    entry.Hash = sha256Hash(entry.PrevHash + entry.Timestamp.String() + entry.Action)
+    a.lastHash = entry.Hash
+
+    // Persist
+    return a.persist(entry)
+}
+```
+
+### Medium-Term (Post-MVP)
+
+| Enhancement | Description | Effort |
+|-------------|-------------|--------|
+| Encrypted storage at rest | AES-256 for JSON files | 2 days |
+| Wallet signature verification | Sign message to prove ownership | 3 days |
+| Anomaly detection | Alert on suspicious command patterns | 3 days |
+| Session binding to IP | Prevent token theft across IPs | 1 day |
+| Database audit triggers | PostgreSQL logging for all changes | 2 days |
+
+---
+
+## Implementation Timeline
+
+### Week 1-2: Game Engine Foundation
+
+| Day | Task | Owner | Deliverable |
+|-----|------|-------|-------------|
+| 1-2 | DriftSwap protocol simulator | Backend | Working DEX simulation |
+| 3-4 | VaultLend protocol simulator | Backend | Working lending simulation |
+| 5 | Scoring engine (ForecastScore) | Backend | Log score calculation |
+| 6-7 | Scoring engine (GameScore) | Backend | Points - Cost - Risk |
+| 8 | Epoch settlement logic | Backend | Auto-resolve at phase end |
+| 9-10 | Game state persistence | Backend | State survives restart |
+
+### Week 3: UX Quick Wins (Parallel Track)
+
+| Day | Task | Owner | Deliverable |
+|-----|------|-------|-------------|
+| 1-2 | Tooltips/Glossary | Frontend | 20+ terms, glossary command |
+| 3 | Animated countdown | Frontend | Color changes, phase banner |
+| 4 | Fuzzy search | Frontend | Typo-tolerant autocomplete |
+| 5-6 | Onboarding checklist | Frontend | Pre-game checklist view |
+| 7-8 | Action feedback | Frontend | Log details, visual updates |
+
+### Week 4-5: Token Economy
+
+| Day | Task | Owner | Deliverable |
+|-----|------|-------|-------------|
+| 1-2 | AT/MT ledger | Backend | Two-balance system |
+| 3-4 | Auction house | Backend | Sealed-bid auctions |
+| 5-6 | Bounty board | Backend | Auto-verified bounties |
+| 7-8 | Duel system | Backend | Matchmaking, pools |
+
+### Week 6: Security & Polish
+
+| Day | Task | Owner | Deliverable |
+|-----|------|-------|-------------|
+| 1 | Payment enforcement | Backend | Gate all gameplay |
+| 2 | Constant-time comparison | Backend | Timing attack prevention |
+| 3 | IP rate limiting | Backend | DDoS mitigation |
+| 4 | Audit log integrity | Backend | Hash chain |
+| 5-6 | Demo mode | Full stack | Sandbox environment |
+
+### Week 7: Testing & Launch Prep
+
+| Day | Task | Owner | Deliverable |
+|-----|------|-------|-------------|
+| 1-2 | Integration testing | QA | Full flow tests |
+| 3 | Load testing | DevOps | 200 concurrent users |
+| 4 | Security audit | Security | Penetration test |
+| 5 | Documentation | Product | User guide, admin guide |
+
+---
+
+## Success Metrics
+
+### UX Metrics
+- [ ] Time to first forecast: <5 minutes (currently: undefined)
+- [ ] Onboarding completion rate: >80%
+- [ ] Help/glossary usage: track views
+- [ ] Command error rate: <5%
+
+### Security Metrics
+- [ ] Zero authentication bypasses
+- [ ] Zero injection attacks successful
+- [ ] Rate limit effectiveness: <1% over-limit
+- [ ] Audit log integrity: 100% verifiable
+
+### Technical Metrics
+- [ ] Command latency: <100ms p99
+- [ ] Epoch settlement: <5 seconds
+- [ ] Session cleanup: 100% of expired sessions
+- [ ] Uptime: >99.5% during event
+
+---
+
+## Appendix A: Command Reference (Updated)
+
+### New Commands
+
+```bash
+# Glossary
+glossary                    # List all terms by category
+glossary <term>             # Show detailed definition
+glossary search <query>     # Fuzzy search terms
+
+# Onboarding
+checklist                   # Show pre-game checklist
+checklist skip              # Skip to arena (if allowed)
+
+# Demo (when in demo mode)
+demo reset                  # Reset demo state
+demo speed <1-10>           # Adjust simulation speed
+demo opponents              # Show AI opponent strategies
+```
+
+### Updated Commands
+
+```bash
+# Forecast (with feedback)
+forecast submit --protocol DriftSwap --ev 180 --sd 95
+# Response: [act] Forecast submitted | protocol: DriftSwap | cost: 0.001 AT | position: 3/47
+
+# Market (with feedback)
+market bid --item OracleQuerySlot --bid 18
+# Response: [act] Bid placed | item: OracleQuerySlot | bid: 18 MT | current_high: 15 MT
+```
+
+---
+
+## Appendix B: File Changes Summary
+
+### New Files to Create
+
+| File | Purpose | Lines (est) |
+|------|---------|-------------|
+| `pkg/glossary/glossary.go` | Term definitions and lookup | 300 |
+| `pkg/fuzzy/fuzzy.go` | Fuzzy matching algorithm | 100 |
+| `pkg/audit/audit.go` | Hash-chained audit log | 200 |
+| `cmd/server/demo.go` | Demo mode initialization | 150 |
+| `cmd/server/onboarding.go` | Onboarding view | 100 |
+
+### Files to Modify
+
+| File | Changes | Lines (est) |
+|------|---------|-------------|
+| `cmd/server/main.go` | Add new views, feedback, animation | +300 |
+| `pkg/sessions/sessions.go` | Constant-time comparison | +10 |
+| `pkg/validation/validation.go` | IP rate limiting | +50 |
+
+---
+
+## Appendix C: Risk Mitigation
+
+| Risk | Likelihood | Impact | Mitigation |
+|------|------------|--------|------------|
+| Scoring disputes | Medium | High | Publish rules 2 weeks early, add detailed logs |
+| Game imbalance | Medium | Medium | Run 2-hour beta with 20 testers |
+| Payment delays | Medium | High | Manual verification as backup |
+| Scale issues | Low | High | Load test at 150% capacity |
+| Security breach | Low | Critical | Penetration test before launch |
+
+---
+
+## Revision History
+
+| Version | Date | Author | Changes |
+|---------|------|--------|---------|
+| 4.0 | 2026-01-04 | Claude | Initial feature upgrade plan post-security |
+
+---
+
+*This document is the authoritative source for LuckHack feature planning. Update as implementation progresses.*
