@@ -32,6 +32,28 @@ services:
       - "2222:2222"
     volumes:
       - ssh_hostkeys:/app/.ssh
+      - ssh_data:/app/data
+    environment:
+      - DB_URL=postgres://luckhack:luckhack@postgres:5432/luckhack?sslmode=disable
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: luckhack
+      POSTGRES_PASSWORD: luckhack
+      POSTGRES_DB: luckhack
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./ssh-server/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U luckhack -d luckhack"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
     restart: unless-stopped
 
 volumes:
@@ -39,3 +61,5 @@ volumes:
   caddy_config: {}
   waitlist_data: {}
   ssh_hostkeys: {}
+  ssh_data: {}
+  postgres_data: {}

@@ -14,15 +14,17 @@ import (
 	"time"
 
 	"luckhack-ssh/pkg/bounty"
+	"luckhack-ssh/pkg/duel"
 	"luckhack-ssh/pkg/ledger"
 	"luckhack-ssh/pkg/payments"
+	"luckhack-ssh/pkg/protocols"
 	"luckhack-ssh/pkg/scoring"
 	"luckhack-ssh/pkg/sessions"
+	"luckhack-ssh/pkg/storage"
 	"luckhack-ssh/pkg/teams"
-	"luckhack-ssh/pkg/protocols"
 	"luckhack-ssh/pkg/validation"
 	"luckhack-ssh/pkg/wallets"
-	"luckhack-ssh/pkg/duel"
+	xssh "golang.org/x/crypto/ssh"
 
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
@@ -69,15 +71,33 @@ var (
 	paymentMonitor  *payments.Monitor
 	bountyManager   *bounty.Manager
 	duelQueue       *duel.Queue
+
+	// Postgres storage (nil if DB_URL not set)
+	pgStore     storage.Store
+	storageType storage.StorageType
 )
 
 func main() {
 	persistCfg := persistenceConfig{
 		DBURL: os.Getenv("DB_URL"),
 	}
+
+	// Initialize storage backend (Postgres if DB_URL set, else JSON)
 	if persistCfg.DBURL != "" {
-		log.Info("DB_URL detected (Postgres target) — storage still JSON until migrations are wired", "db_url", persistCfg.DBURL)
-		dbURL = persistCfg.DBURL
+		store, err := storage.NewPgStore(persistCfg.DBURL)
+		if err != nil {
+			log.Error("Failed to connect to Postgres", "error", err)
+			log.Warn("Falling back to JSON storage")
+			storageType = storage.StorageJSON
+		} else {
+			pgStore = store
+			storageType = storage.StoragePostgres
+			log.Info("Postgres storage connected", "type", storageType)
+			defer pgStore.Close()
+		}
+	} else {
+		storageType = storage.StorageJSON
+		log.Info("Using JSON file storage (DB_URL not set)")
 	}
 
 	// Initialize team registry
@@ -168,7 +188,7 @@ func main() {
 				log.Warn("Authentication failed",
 					"user", ctx.User(),
 					"key_type", key.Type(),
-					"fingerprint", ssh.FingerprintSHA256(key),
+					"fingerprint", xssh.FingerprintSHA256(key),
 					"error", err,
 				)
 				return false

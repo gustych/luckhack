@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/charmbracelet/ssh"
+	xssh "golang.org/x/crypto/ssh"
 )
 
 var (
@@ -175,7 +176,7 @@ func (r *Registry) GetBySSHKey(publicKey ssh.PublicKey) (*Team, error) {
 	defer r.mu.RUnlock()
 
 	// Get the key in authorized_keys format
-	keyStr := string(ssh.MarshalAuthorizedKey(publicKey))
+	keyStr := string(xssh.MarshalAuthorizedKey(publicKey))
 	keyFingerprint := hashKey(keyStr)
 
 	teamID, exists := r.keyIndex[keyFingerprint]

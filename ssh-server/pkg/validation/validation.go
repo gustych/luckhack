@@ -374,8 +374,17 @@ func ValidateTeamName(name string) error {
 
 // SanitizeText sanitizes general text input
 func SanitizeText(text string, maxLen int) (string, error) {
+	// Null byte or control chars trigger error before cleaning
+	if strings.ContainsRune(text, 0) {
+		return "", NewValidationError("text", text, "format", "text contains null bytes")
+	}
+
 	if len(text) > maxLen {
-		return "", NewValidationError("text", text[:50]+"...", "max_length", fmt.Sprintf("text exceeds maximum length of %d", maxLen))
+		end := len(text)
+		if end > 50 {
+			end = 50
+		}
+		return "", NewValidationError("text", text[:end]+"...", "max_length", fmt.Sprintf("text exceeds maximum length of %d", maxLen))
 	}
 
 	// Remove control characters

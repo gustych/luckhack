@@ -31,7 +31,7 @@ func Calculate(protos []ProtocolState, outcomes map[string]float64, cost float64
 			outcome := outcomes[p.Name]
 			// Simple log score approximation for normal forecast (no constants).
 			if p.ForecastSD > 0 {
-				diff := float64(outcome-p.ForecastEV) / float64(p.ForecastSD)
+				diff := (outcome - float64(p.ForecastEV)) / float64(p.ForecastSD)
 				logScore := -0.5 * diff * diff
 				score := int(math.Round(120 + logScore*40))
 				if score < 0 {

@@ -1,0 +1,3 @@
+./query.go
+./tea.go
+./tea_unix.go

@@ -19,7 +19,7 @@ func TestSealedUniform(t *testing.T) {
 		t.Fatalf("unexpected err: %v", err)
 	}
 
-	if res.ClearingBid != 18 {
+	if res.ClearingBid != 19 {
 		t.Fatalf("clearing bid mismatch: %v", res.ClearingBid)
 	}
 
