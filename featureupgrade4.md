@@ -34,9 +34,9 @@ LuckHack has completed its security foundation with team registration, session m
 
 | Component | Impact | Current State |
 |-----------|--------|---------------|
-| Protocol Simulators | BLOCKING | Only hardcoded names, no logic |
-| Scoring Engine | BLOCKING | Placeholder calc (forecast log-score vs simulated outcomes per protocol + pool share) |
-| Epoch Settlement | BLOCKING | Auto/manual settle uses deterministic protocol simulators; still placeholder, resets per-epoch state |
+| Protocol Simulators | BLOCKING | Deterministic placeholders now respond to aggregated actions (act affects outcomes); still simple |
+| Scoring Engine | BLOCKING | Log-likelihood + risk/cost penalties; needs real protocol state + DB persistence |
+| Epoch Settlement | BLOCKING | Auto/manual settle uses deterministic simulators; resets per-epoch state; needs DB persistence and leaderboard integration |
 | Token Economy | HIGH | AT/MT ledger wired to DB; auctions stub, bounties manager stub, duel queue stub; scoring still missing |
 | Database | MEDIUM | Store layer present; needs schema/migrations + wallet op audit tables + backups |
 | Payment Integration | MEDIUM | Manual + stub ETH quotes, chain monitor stub (no RPC) |

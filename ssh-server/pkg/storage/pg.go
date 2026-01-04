@@ -55,14 +55,14 @@ func NewPgStore(dbURL string) (*PgStore, error) {
 	return s, nil
 }
 
-func (s *PgStore) Teams() TeamRepository              { return s.teams }
-func (s *PgStore) Wallets() WalletRepository          { return s.wallets }
-func (s *PgStore) Sessions() SessionRepository        { return s.sessions }
-func (s *PgStore) Ledger() LedgerRepository           { return s.ledger }
-func (s *PgStore) Bounties() BountyRepository         { return s.bounties }
-func (s *PgStore) Duels() DuelRepository              { return s.duels }
+func (s *PgStore) Teams() TeamRepository                       { return s.teams }
+func (s *PgStore) Wallets() WalletRepository                   { return s.wallets }
+func (s *PgStore) Sessions() SessionRepository                 { return s.sessions }
+func (s *PgStore) Ledger() LedgerRepository                    { return s.ledger }
+func (s *PgStore) Bounties() BountyRepository                  { return s.bounties }
+func (s *PgStore) Duels() DuelRepository                       { return s.duels }
 func (s *PgStore) ProtocolOutcomes() ProtocolOutcomeRepository { return s.outcomes }
-func (s *PgStore) Close() error                       { return s.db.Close() }
+func (s *PgStore) Close() error                                { return s.db.Close() }
 
 func fingerprintKey(key string) string {
 	sum := sha256.Sum256([]byte(key))
@@ -691,17 +691,17 @@ type pgOutcomeRepo struct {
 
 func (r *pgOutcomeRepo) Record(ctx context.Context, o *ProtocolOutcome) error {
 	_, err := r.db.ExecContext(ctx,
-		`INSERT INTO protocol_outcomes (epoch, name, value, pool, share, created_at)
-		 VALUES ($1, $2, $3, $4, $5, $6)
+		`INSERT INTO protocol_outcomes (epoch, name, value, pool, share, actions, created_at)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7)
 		 ON CONFLICT (epoch, name) DO UPDATE SET
-		   value = EXCLUDED.value, pool = EXCLUDED.pool, share = EXCLUDED.share`,
-		o.Epoch, o.Name, o.Value, o.Pool, o.Share, o.CreatedAt)
+		   value = EXCLUDED.value, pool = EXCLUDED.pool, share = EXCLUDED.share, actions = EXCLUDED.actions`,
+		o.Epoch, o.Name, o.Value, o.Pool, o.Share, o.Actions, o.CreatedAt)
 	return err
 }
 
 func (r *pgOutcomeRepo) GetByEpoch(ctx context.Context, epoch int) ([]*ProtocolOutcome, error) {
 	rows, err := r.db.QueryContext(ctx,
-		`SELECT id, epoch, name, value, pool, share, created_at
+		`SELECT id, epoch, name, value, pool, share, actions, created_at
 		 FROM protocol_outcomes WHERE epoch = $1 ORDER BY name`, epoch)
 	if err != nil {
 		return nil, err
@@ -711,7 +711,7 @@ func (r *pgOutcomeRepo) GetByEpoch(ctx context.Context, epoch int) ([]*ProtocolO
 	var outcomes []*ProtocolOutcome
 	for rows.Next() {
 		o := &ProtocolOutcome{}
-		if err := rows.Scan(&o.ID, &o.Epoch, &o.Name, &o.Value, &o.Pool, &o.Share, &o.CreatedAt); err != nil {
+		if err := rows.Scan(&o.ID, &o.Epoch, &o.Name, &o.Value, &o.Pool, &o.Share, &o.Actions, &o.CreatedAt); err != nil {
 			return nil, err
 		}
 		outcomes = append(outcomes, o)

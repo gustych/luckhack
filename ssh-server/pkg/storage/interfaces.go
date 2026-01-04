@@ -17,14 +17,14 @@ type Team struct {
 
 // WalletBinding represents a team's wallet and payment status.
 type WalletBinding struct {
-	TeamID           string
-	Wallet           string
-	Status           string
-	Method           string
-	Reference        string
-	BoundAt          time.Time
-	VerifiedAt       *time.Time
-	VerifiedBy       string
+	TeamID     string
+	Wallet     string
+	Status     string
+	Method     string
+	Reference  string
+	BoundAt    time.Time
+	VerifiedAt *time.Time
+	VerifiedBy string
 }
 
 // Session represents an active SSH session.
@@ -102,6 +102,7 @@ type ProtocolOutcome struct {
 	Value     float64
 	Pool      int
 	Share     float64
+	Actions   int
 	CreatedAt time.Time
 }
 

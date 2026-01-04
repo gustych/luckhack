@@ -120,6 +120,7 @@ CREATE TABLE IF NOT EXISTS protocol_outcomes (
     value      NUMERIC NOT NULL,
     pool       INT NOT NULL,
     share      NUMERIC NOT NULL,
+    actions    INT NOT NULL DEFAULT 0,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     UNIQUE (epoch, name)
 );
