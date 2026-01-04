@@ -521,7 +521,64 @@ func initDemoMode(m *model) {
 
 ---
 
-### 7. WebSocket Leaderboard (DEFERRED)
+### 7. MCP Discord Bridge + Spectator Stream
+
+**Priority:** HIGH | **Effort:** 2-3 days | **Impact:** Always-on comms + broadcast presence
+
+#### Problem
+No direct channel to coordinate players and staff before/during/after the event, and no “sports desk” experience for spectators watching the demo.
+
+#### Solution
+Ship an MCP server (Dockerized) that mounts into Discord to: announce phases, answer FAQs, mirror receipts, and drive a spectator live stream with commentary overlays. Use the same container to front an RTMP/HLS relay for a “LuckHack Live” channel plus a spectator view inside the TUI demo.
+
+#### Implementation
+
+**Docker (compose service)**
+```yaml
+  mcp-discord:
+    image: ghcr.io/luckhack/mcp-discord:latest
+    restart: unless-stopped
+    env_file: .env.mcp         # DISCORD_BOT_TOKEN, GUILD_ID, CHANNEL_IDS, RTMP_URL
+    environment:
+      - MCP_PORT=8081
+      - MCP_ACTION_ALLOWLIST=announce_phase,post_scoreboard,alert_ops,faq,open_ticket,clip_request,stream_status
+      - STREAM_OVERLAY=http://tui/overlay
+    volumes:
+      - ./mcp/config:/app/config   # intents, slash commands, overlay templates
+    depends_on:
+      - ssh-game
+```
+
+**MCP actions (discord slash + HTTP)**
+- `announce_phase`: Post pinned phase changes + payout ladder snapshot.
+- `post_scoreboard`: Render current leaderboard + tie-breakers; link to spectator view.
+- `alert_ops`: Page on-call via Discord role when containers unhealthy (ssh-game, tui, proxy).
+- `faq`: Small FAQ/intents for onboarding, rules, reward distribution language.
+- `open_ticket`: Create/route support ticket with team_id and session fingerprint.
+- `clip_request`: Mark 30s window from RTMP buffer for replay; stores to `/app/config/clips`.
+- `stream_status`: Return RTMP ingest health, live viewer count, and who is casting.
+
+**Pre/During/Post flows**
+- Pre-event: enable `faq`, `announce_phase` (registration windows), `open_ticket`.
+- During event: `announce_phase` on every phase shift, `post_scoreboard` per epoch, `clip_request` for highlights, `stream_status` for broadcast ops.
+- Post-event: archive `post_scoreboard`, disable `clip_request`, keep `faq` + `open_ticket` for 72h.
+
+**Live stream + commentary**
+- RTMP ingest inside `mcp-discord` (nginx-rtmp) → HLS segmenter on port 8082; OBS publishes to `rtmp://mcp-discord/live/luckhack`.
+- Overlay pulls JSON from `ssh-game` (`/overlay` endpoint) for phase, leaderboard top 5, and key “acts”.
+- Discord Stage + YouTube simulcast optional: MCP posts links and checks `stream_status`.
+- Casters: allow `/mcp set-caster @user` to show live casters in overlays and the TUI spectator view.
+
+#### Acceptance Criteria
+- [ ] New `mcp-discord` Docker service with env file and allowlisted actions.
+- [ ] Slash commands for announce/scoreboard/faq/tickets return deterministic, sponsor-safe copy.
+- [ ] RTMP ingest + HLS relay reachable inside the compose network; `stream_status` exposes health + viewer count.
+- [ ] Overlay JSON includes phase, top 5 leaderboard, and last 3 actions for casters.
+- [ ] Spectator view in TUI demo shows viewer count, active feeds, and who is casting (matches MCP state).
+
+---
+
+### 8. WebSocket Leaderboard (DEFERRED)
 
 **Priority:** LOW | **Effort:** 5 days | **Impact:** Nice-to-have for spectators
 
@@ -544,7 +601,7 @@ func initDemoMode(m *model) {
 
 ---
 
-### 8. AI Suggest Command (DEFERRED)
+### 9. AI Suggest Command (DEFERRED)
 
 **Priority:** LOW | **Effort:** 10+ days | **Impact:** Advanced feature, high cost
 
