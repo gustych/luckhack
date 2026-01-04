@@ -1166,31 +1166,18 @@ func (m *model) executeCommand(cmd string) {
 	}
 
 	switch parts[0] {
-	case "forecast":
-		m.handleForecast(parts)
 	case "settle":
 		m.settleEpoch("manual")
 	case "team":
 		m.handleTeam(parts)
 	case "glossary":
 		m.handleGlossary(parts)
-	case "session":
-		m.handleSession(parts)
 	case "admin":
 		m.handleAdmin(parts)
 	case "view", "open":
 		if len(parts) > 1 {
 			m.handleView(parts[1])
 		}
-	case "help":
-		m.currentView = viewHelp
-		m.addLog("sys", "Showing help", "ok")
-	case "status":
-		m.addLog("sys", fmt.Sprintf("epoch=%d phase=%s mt=%d at=%d score=%d forecast=%d cost=%.3f team=%s",
-			m.epoch, m.phase, m.mt, m.at, m.score, m.forecastScore, m.cost, m.teamName), "ok")
-	case "clear":
-		m.logs = []logEntry{}
-		m.addLog("sys", "Logs cleared", "ok")
 	default:
 		m.addLog("err", fmt.Sprintf("Unknown command: %s. Type 'help' for commands.", parts[0]), "bad")
 	}
