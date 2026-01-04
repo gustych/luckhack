@@ -17,7 +17,7 @@ migrate:
 ifndef DB_URL
 	$(error DB_URL or DATABASE_URL is not set)
 endif
-	psql "$(DB_URL)" -f db/schema.sql
+	psql "$(DB_URL)" -f pkg/db/schema.sql
 	@echo "Migration complete"
 
 # Check if database is ready

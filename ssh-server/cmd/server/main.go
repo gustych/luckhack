@@ -15,6 +15,7 @@ import (
 
 	xssh "golang.org/x/crypto/ssh"
 	"luckhack-ssh/pkg/bounty"
+	dbpkg "luckhack-ssh/pkg/db"
 	"luckhack-ssh/pkg/duel"
 	"luckhack-ssh/pkg/fuzzy"
 	"luckhack-ssh/pkg/ledger"
@@ -98,6 +99,24 @@ func thresholdFromEnv(key string, def int) int {
 func main() {
 	persistCfg := persistenceConfig{
 		DBURL: os.Getenv("DB_URL"),
+	}
+
+	// Optionally run readiness check and auto-migration before startup when DB_URL is set.
+	if persistCfg.DBURL != "" {
+		if err := dbpkg.ReadyURL(persistCfg.DBURL); err != nil {
+			log.Warn("Database readiness check failed", "error", err)
+		} else {
+			log.Info("Database readiness check passed")
+		}
+
+		autoMigrateEnabled := strings.EqualFold(os.Getenv("DB_AUTO_MIGRATE"), "true") || os.Getenv("DB_AUTO_MIGRATE") == "1"
+		if autoMigrateEnabled {
+			if err := dbpkg.MigrateURL(persistCfg.DBURL); err != nil {
+				log.Warn("Auto-migrate failed", "error", err)
+			} else {
+				log.Info("Auto-migrate completed")
+			}
+		}
 	}
 
 	// Initialize storage backend (Postgres if DB_URL set, else JSON)

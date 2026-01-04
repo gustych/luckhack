@@ -49,7 +49,8 @@ LuckHack has completed its security foundation with team registration, session m
 - Postgres store is now selectable via `DB_URL`; teams, sessions, wallets, and ledger registries write/read through the store and fall back to JSON otherwise.
 - Ledger/wallet ops now bypass JSON when DB is active; audit operations flow to store, but migrations/schema are still required.
 - Autocomplete fuzzy matching thresholds are configurable via env (`FUZZY_CMD_THRESHOLD`, `FUZZY_SUB_THRESHOLD`, `FUZZY_FLAG_THRESHOLD`) to tune aggressiveness without code changes.
-- Go test suite passes after storage wiring; pending: schema.sql + migration path and real protocol/scoring logic.
+- Embedded schema + Makefile/DB auto-migrate hook: `DB_AUTO_MIGRATE=true` runs readiness + migrations at startup; `make migrate` now uses `pkg/db/schema.sql`.
+- Go test suite passes after storage wiring; pending: production migration workflow and real protocol/scoring logic.
 
 ---
 
