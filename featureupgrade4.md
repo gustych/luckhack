@@ -978,7 +978,7 @@ ETH_PAYOUT_PRIVATE_KEY=  # Load from secrets manager, not env
 
 ---
 
-### 9. AI Suggest Command (DEFERRED)
+### 10. AI Suggest Command (DEFERRED)
 
 **Priority:** LOW | **Effort:** 10+ days | **Impact:** Advanced feature, high cost
 
