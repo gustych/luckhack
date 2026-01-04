@@ -25,6 +25,7 @@ LuckHack v4 completed its security foundation but analysis reveals critical gaps
 - ✅ Created `pkg/ui/` package with feedback, indicators, and display modes
 - ✅ Added Phase 3.5: Dual-Audience Communication (complete)
 - ✅ Web TUI demo now mirrors SSH TUI: onboarding view + hotkey (`o`), glossary command stub, and LuckHack Live broadcast/casters card above output (no spectator count in demo)
+  - Added opening ASCII loader/progress overlay to TUI demo (tap-to-enter). Remaining: ensure deploy to demo.luckhack.ch mirrors SSH experience.
 
 ---
 
