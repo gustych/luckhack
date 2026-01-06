@@ -191,6 +191,78 @@ Toggle with: `mode simple` or `mode expert` (or press `E`)
 
 Access via: `glossary`, `glossary <term>`, or `glossary search <query>`
 
+## Troubleshooting
+
+### "Permission denied" when connecting as demo user
+
+If `ssh -p 2222 demo@demo.luckhack.ch` fails with "Permission denied", check the server logs:
+
+```bash
+docker compose logs ssh-game --tail 30
+```
+
+**Common issues and fixes:**
+
+#### 1. Missing `login_token` column
+
+Error: `column "login_token" of relation "teams" does not exist`
+
+Fix:
+```bash
+docker compose exec postgres psql -U luckhack -d luckhack -c "ALTER TABLE teams ADD COLUMN IF NOT EXISTS login_token TEXT DEFAULT '';"
+docker compose restart ssh-game
+```
+
+#### 2. Duplicate SSH key constraint violation
+
+Error: `duplicate key value violates unique constraint "team_ssh_keys_fingerprint_key"`
+
+This happens when orphaned SSH keys exist in the database. Fix:
+```bash
+# Remove orphaned keys (keys with no associated team)
+docker compose exec postgres psql -U luckhack -d luckhack -c "DELETE FROM team_ssh_keys WHERE team_id NOT IN (SELECT id FROM teams);"
+
+# Remove empty public key entries
+docker compose exec postgres psql -U luckhack -d luckhack -c "DELETE FROM team_ssh_keys WHERE public_key = '';"
+```
+
+#### 3. Demo user not seeded
+
+Check if the demo user exists:
+```bash
+docker compose exec postgres psql -U luckhack -d luckhack -c "SELECT id, name, login_token FROM teams WHERE id = 'play' OR name LIKE 'Demo%';"
+```
+
+If missing, restart the ssh-game container (it seeds on startup):
+```bash
+docker compose restart ssh-game
+```
+
+#### 4. Full database reset (nuclear option)
+
+If nothing works, reset the database completely:
+```bash
+docker compose down
+docker volume rm luckhack_postgres_data
+docker compose up -d
+```
+
+**Warning:** This deletes all teams, sessions, and game data.
+
+### Checking database state
+
+Useful queries for debugging:
+```bash
+# List all teams
+docker compose exec postgres psql -U luckhack -d luckhack -c "SELECT id, name, status, login_token FROM teams;"
+
+# List SSH keys
+docker compose exec postgres psql -U luckhack -d luckhack -c "SELECT team_id, fingerprint, added_at FROM team_ssh_keys;"
+
+# Check for orphaned data
+docker compose exec postgres psql -U luckhack -d luckhack -c "SELECT * FROM team_ssh_keys WHERE team_id NOT IN (SELECT id FROM teams);"
+```
+
 ## Next Steps
 
 1. ✅ ~~Add proper key authentication against registered teams~~
