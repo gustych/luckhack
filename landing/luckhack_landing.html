@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="en">
+<html lang="de">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>LuckHack — Scholarship Challenge for Swiss Students</title>
+    <title>LuckHack — Stipendium Challenge für Schweizer Studierende</title>
     <meta
       name="description"
-      content="Crack the riddle. SSH into the arena. Win CHF 1500/semester for tuition, exams, and books. A stats challenge for Swiss university students."
+      content="Löse das Rätsel. SSH in die Arena. Gewinne CHF 1500/Semester für Studiengebühren, Prüfungen und Bücher. Eine Statistik Challenge für Schweizer Studierende."
     />
     <style>
       :root {
@@ -136,6 +136,17 @@
 
       .chip .warn {
         color: var(--warn);
+      }
+
+      .lang-toggle {
+        cursor: pointer;
+        font-weight: 700;
+        color: var(--accent);
+        font-family: var(--mono);
+      }
+
+      .lang-toggle:hover {
+        border-color: rgba(72, 255, 161, 0.45);
       }
 
       .main {
@@ -537,13 +548,14 @@
             <div class="sig" aria-hidden="true"></div>
             <div>
               <h1>LUCKHACK</h1>
-              <small>SCHOLARSHIP CHALLENGE &nbsp;|&nbsp; luckhack.ch</small>
+              <small data-i18n-html="topbarSub">STIPENDIUM CHALLENGE &nbsp;|&nbsp; luckhack.ch</small>
             </div>
           </div>
           <div class="hud" aria-label="fast facts">
-            <div class="chip"><b>PRIZE</b>=<span class="warn">CHF 1500</span>/sem</div>
-            <div class="chip"><b>MODE</b>=ssh_arena</div>
-            <div class="chip"><b>TARGET</b>=CH students</div>
+            <div class="chip"><b data-i18n="chipPrizeLabel">PREIS</b>=<span class="warn">CHF 1500</span>/Sem</div>
+            <div class="chip"><b data-i18n="chipModeLabel">MODUS</b>=ssh_arena</div>
+            <div class="chip"><b data-i18n="chipTargetLabel">ZIEL</b>=<span data-i18n="chipTargetVal">CH Studierende</span></div>
+            <button class="chip lang-toggle" id="langToggle" type="button">EN</button>
           </div>
         </div>
       </header>
@@ -553,24 +565,24 @@
         <!-- HERO -->
         <section class="panel view">
           <pre class="hero-ascii">
-  _    _   _  _____ _  __ _   _    _    ___ _  __
- | |  | | | |/ ____| |/ /| | | |  / \  / __| |/ /
- | |  | | | | |    | ' / | |_| | / _ \| |__| ' /
- | |__| |_| | |____| . \ |  _  |/ ___ \  __| . \
- |_____\___/ \_____|_|\_\|_| |_/_/   \_\___|_|\_\</pre>
-          <div class="hero-title">You will figure it out.</div>
-          <div class="hero-sub">
-            There is a riddle below. Solve it. Get in. Outperform everyone else.<br>
-            CHF 1500 per semester goes to whoever does this best. That could be you.
+ _    _   _  _____ _  __ _   _    _    ___ _  __
+| |  | | | |/ ____| |/ /| | | |  / \  / __| |/ /
+| |  | | | | |    | ' / | |_| | / _ \| |__| ' /
+| |__| |_| | |____| . \ |  _  |/ ___ \  __| . \
+|_____\___/ \_____|_|\_\|_| |_/_/   \_\___|_|\_\</pre>
+          <div class="hero-title" data-i18n="heroTitle">Du wirst es herausfinden.</div>
+          <div class="hero-sub" data-i18n-html="heroSub">
+            Unten ist ein Rätsel. Löse es. Komm rein. Übertriff alle anderen.<br>
+            CHF 1500 pro Semester: wer am besten abschneidet, gewinnt. Das könntest du sein.
           </div>
           <div class="actions">
-            <button class="action primary" type="button" id="copySshBtn">Copy SSH command</button>
+            <button class="action primary" type="button" id="copySshBtn" data-i18n="copySshLabel">SSH Befehl kopieren</button>
           </div>
         </section>
 
         <!-- RIDDLE -->
         <section class="panel view">
-          <span class="section-label">Your First Challenge</span>
+          <span class="section-label" data-i18n="riddleLabel">Deine erste Aufgabe</span>
           <div class="terminal-block">
 <span class="tb-title">┌─ MISSION BRIEF ───────────────────────────────────────────┐</span>
 <span class="ok">│</span> The arena is live. Credentials are encoded below.          <span class="ok">│</span>
@@ -585,62 +597,62 @@
   port:    <span class="accent2">2222</span>
           </div>
           <div class="actions" style="margin-top: 14px;">
-            <button class="action primary" type="button" id="copySshBtn2">Copy SSH command</button>
+            <button class="action primary" type="button" id="copySshBtn2" data-i18n="copySshLabel">SSH Befehl kopieren</button>
           </div>
-          <p style="margin: 12px 0 0; color: var(--muted2); font-size: 11px;">
-            Not sure what SSH is? You will figure it out. That is the point.
+          <p style="margin: 12px 0 0; color: var(--muted2); font-size: 11px;" data-i18n="riddleHint">
+            Nicht sicher, was SSH ist? Du wirst es herausfinden. Darum geht es.
           </p>
         </section>
 
         <!-- HOW IT WORKS -->
         <section class="panel view">
-          <span class="section-label">The Path</span>
+          <span class="section-label" data-i18n="pathLabel">Der Weg</span>
           <div class="grid4">
             <div class="card">
               <span class="step-num">1</span>
-              <span class="step-label">Decode</span>
-              <p>There is a cipher above. You know what to do.</p>
+              <span class="step-label" data-i18n="stepDecodeLabel">Entschlüsseln</span>
+              <p data-i18n="stepDecodeDesc">Oben steht ein Chiffre. Du weisst, was zu tun ist.</p>
             </div>
             <div class="card">
               <span class="step-num">2</span>
-              <span class="step-label">Connect</span>
-              <p>SSH. If you do not know what that is, you will. It takes ten minutes to learn. Go learn it.</p>
+              <span class="step-label" data-i18n="stepConnectLabel">Verbinden</span>
+              <p data-i18n="stepConnectDesc">SSH. Falls du nicht weisst, was das ist, lernst du es. Dauert zehn Minuten.</p>
             </div>
             <div class="card">
               <span class="step-num">3</span>
-              <span class="step-label">Compete</span>
-              <p>Stats and data challenges, auto-scored. No judges. No subjectivity. Your results speak.</p>
+              <span class="step-label" data-i18n="stepCompeteLabel">Antreten</span>
+              <p data-i18n="stepCompeteDesc">Statistik und Daten Challenges, automatisch bewertet. Keine Jury. Keine Subjektivität. Deine Resultate zählen.</p>
             </div>
             <div class="card">
               <span class="step-num">4</span>
-              <span class="step-label">Win</span>
-              <p>The top score at the end of each round wins. It is that simple. And that hard.</p>
+              <span class="step-label" data-i18n="stepWinLabel">Gewinnen</span>
+              <p data-i18n="stepWinDesc">Der höchste Score am Ende jeder Runde gewinnt. So einfach. Und so schwer.</p>
             </div>
           </div>
         </section>
 
         <!-- PRIZE -->
         <section class="panel view">
-          <span class="section-label">What You Win</span>
+          <span class="section-label" data-i18n="prizeLabel">Was du gewinnst</span>
           <span class="prize-amount">CHF 1500 / Semester</span>
-          <p style="margin: 0 0 14px; color: var(--muted); font-size: 13px;">
-            Real money. Real semester. Yours if you earn it.
+          <p style="margin: 0 0 14px; color: var(--muted); font-size: 13px;" data-i18n="prizeSub">
+            Echtes Geld. Echtes Semester. Deins, wenn du es verdienst.
           </p>
           <div class="grid2">
             <div class="card">
-              <b>Covers</b>
+              <b data-i18n="coversTitle">Deckt ab</b>
               <ul>
-                <li>Tuition fees</li>
-                <li>Exam registration fees</li>
-                <li>Textbooks and course materials</li>
+                <li data-i18n="coversTuition">Studiengebühren</li>
+                <li data-i18n="coversExam">Prüfungsgebühren</li>
+                <li data-i18n="coversBooks">Lehrbücher und Kursmaterial</li>
               </ul>
             </div>
             <div class="card">
-              <b>How it works</b>
+              <b data-i18n="howTitle">So funktioniert es</b>
               <ul>
-                <li>Paid directly to your institution, or reimbursed with receipts</li>
-                <li>Valid for the current semester or full remaining study</li>
-                <li>Does not cover living expenses, housing, or food</li>
+                <li data-i18n="howPaid">Direkt an deine Hochschule bezahlt oder mit Quittungen erstattet</li>
+                <li data-i18n="howValid">Gültig für das aktuelle Semester oder das gesamte Reststudium</li>
+                <li data-i18n="howNot">Deckt keine Lebenshaltungskosten, Wohnung oder Verpflegung</li>
               </ul>
             </div>
           </div>
@@ -648,41 +660,41 @@
 
         <!-- ELIGIBILITY -->
         <section class="panel view">
-          <span class="section-label">Who Can Enter</span>
+          <span class="section-label" data-i18n="eligLabel">Wer kann teilnehmen</span>
           <div class="rule">
             <ul>
-              <li>Enrolled at a Swiss university or Fachhochschule. ETH, EPFL, UZH, UNIBE, ZHAW, FHNW, BFH, OST, SUPSI, HSLU, others.</li>
-              <li>You need a university email. Not Gmail. Not Hotmail. Your institutional address. You know where to find it.</li>
-              <li>Solo. No team. Just you.</li>
+              <li data-i18n="eligUni">Eingeschrieben an einer Schweizer Universität oder Fachhochschule. ETH, EPFL, UZH, UNIBE, ZHAW, FHNW, BFH, OST, SUPSI, HSLU, und weitere.</li>
+              <li data-i18n="eligEmail">Du brauchst eine Uni E-Mail. Nicht Gmail. Nicht Hotmail. Deine institutionelle Adresse. Du weisst, wo du sie findest.</li>
+              <li data-i18n="eligSolo">Solo. Kein Team. Nur du.</li>
             </ul>
           </div>
           <div class="callout">
-            <div class="pill"><b>Format:</b> individual</div>
-            <div class="pill"><b>Location:</b> online, SSH terminal</div>
-            <div class="pill"><b>Language:</b> English</div>
-            <div class="pill"><b>Eligibility:</b> Swiss universities and Fachhochschulen</div>
+            <div class="pill" data-i18n-html="pillFormat"><b>Format:</b> individuell</div>
+            <div class="pill" data-i18n-html="pillLocation"><b>Ort:</b> online, SSH Terminal</div>
+            <div class="pill" data-i18n-html="pillLang"><b>Sprache:</b> Englisch</div>
+            <div class="pill" data-i18n-html="pillElig"><b>Berechtigung:</b> Schweizer Universitäten und Fachhochschulen</div>
           </div>
         </section>
 
         <!-- REGISTER -->
         <section class="panel view">
-          <span class="section-label">Stay in the Loop</span>
+          <span class="section-label" data-i18n="loopLabel">Bleib dran</span>
           <div class="waitlist" id="waitlistSection">
             <div class="waitlist-header">
-              <h3>Next round is coming. Be ready.</h3>
-              <div class="waitlist-count"><b id="waitlistCount">0</b> students in</div>
+              <h3 data-i18n="waitlistHeaderText">Die nächste Runde kommt. Sei bereit.</h3>
+              <div class="waitlist-count"><b id="waitlistCount">0</b> <span data-i18n="waitlistCountSuffix">Studierende dabei</span></div>
             </div>
             <form class="waitlist-form" id="waitlistForm">
               <input type="email" id="waitlistEmail" placeholder="name@students.uzh.ch" required />
-              <button type="submit" id="waitlistBtn">Notify me when next round opens</button>
+              <button type="submit" id="waitlistBtn" data-i18n="waitlistBtnLabel">Benachrichtige mich</button>
             </form>
-            <div class="waitlist-success" id="waitlistSuccess">
-              You are in. We will reach you when the next round opens. Go practice.
+            <div class="waitlist-success" id="waitlistSuccess" data-i18n="waitlistSuccessText">
+              Du bist dabei. Wir melden uns, wenn die nächste Runde startet. Geh üben.
             </div>
             <div class="waitlist-error" id="waitlistError"></div>
           </div>
-          <p class="muted2" style="margin-top: 14px; font-size: 11px;">
-            University email only. We will know if it is not.
+          <p class="muted2" style="margin-top: 14px; font-size: 11px;" data-i18n="waitlistNote">
+            Nur Uni E-Mail. Wir merken es, wenn es keine ist.
           </p>
         </section>
 
@@ -690,15 +702,150 @@
 
       <footer class="bottombar">
         <div class="bottombar-inner">
-          <div class="muted" style="font-size: 12px;">2026 LuckHack &nbsp;&bull;&nbsp; Scholarship Challenge for Swiss Students &nbsp;&bull;&nbsp; luckhack.ch</div>
+          <div class="muted" style="font-size: 12px;" data-i18n-html="footerText">2026 LuckHack &nbsp;&bull;&nbsp; Stipendium Challenge für Schweizer Studierende &nbsp;&bull;&nbsp; luckhack.ch</div>
         </div>
       </footer>
     </div>
 
     <script>
+      /* ── i18n ─────────────────────────────────────────── */
+      var currentLang = 'de';
+
+      var i18n = {
+        de: {
+          topbarSub: 'STIPENDIUM CHALLENGE &nbsp;|&nbsp; luckhack.ch',
+          chipPrizeLabel: 'PREIS',
+          chipModeLabel: 'MODUS',
+          chipTargetLabel: 'ZIEL',
+          chipTargetVal: 'CH Studierende',
+          heroTitle: 'Du wirst es herausfinden.',
+          heroSub: 'Unten ist ein Rätsel. Löse es. Komm rein. Übertriff alle anderen.<br>CHF 1500 pro Semester: wer am besten abschneidet, gewinnt. Das könntest du sein.',
+          copySshLabel: 'SSH Befehl kopieren',
+          copied: 'Kopiert!',
+          riddleLabel: 'Deine erste Aufgabe',
+          riddleHint: 'Nicht sicher, was SSH ist? Du wirst es herausfinden. Darum geht es.',
+          pathLabel: 'Der Weg',
+          stepDecodeLabel: 'Entschlüsseln',
+          stepDecodeDesc: 'Oben steht ein Chiffre. Du weisst, was zu tun ist.',
+          stepConnectLabel: 'Verbinden',
+          stepConnectDesc: 'SSH. Falls du nicht weisst, was das ist, lernst du es. Dauert zehn Minuten.',
+          stepCompeteLabel: 'Antreten',
+          stepCompeteDesc: 'Statistik und Daten Challenges, automatisch bewertet. Keine Jury. Keine Subjektivität. Deine Resultate zählen.',
+          stepWinLabel: 'Gewinnen',
+          stepWinDesc: 'Der höchste Score am Ende jeder Runde gewinnt. So einfach. Und so schwer.',
+          prizeLabel: 'Was du gewinnst',
+          prizeSub: 'Echtes Geld. Echtes Semester. Deins, wenn du es verdienst.',
+          coversTitle: 'Deckt ab',
+          coversTuition: 'Studiengebühren',
+          coversExam: 'Prüfungsgebühren',
+          coversBooks: 'Lehrbücher und Kursmaterial',
+          howTitle: 'So funktioniert es',
+          howPaid: 'Direkt an deine Hochschule bezahlt oder mit Quittungen erstattet',
+          howValid: 'Gültig für das aktuelle Semester oder das gesamte Reststudium',
+          howNot: 'Deckt keine Lebenshaltungskosten, Wohnung oder Verpflegung',
+          eligLabel: 'Wer kann teilnehmen',
+          eligUni: 'Eingeschrieben an einer Schweizer Universität oder Fachhochschule. ETH, EPFL, UZH, UNIBE, ZHAW, FHNW, BFH, OST, SUPSI, HSLU, und weitere.',
+          eligEmail: 'Du brauchst eine Uni E-Mail. Nicht Gmail. Nicht Hotmail. Deine institutionelle Adresse. Du weisst, wo du sie findest.',
+          eligSolo: 'Solo. Kein Team. Nur du.',
+          pillFormat: '<b>Format:</b> individuell',
+          pillLocation: '<b>Ort:</b> online, SSH Terminal',
+          pillLang: '<b>Sprache:</b> Englisch',
+          pillElig: '<b>Berechtigung:</b> Schweizer Universitäten und Fachhochschulen',
+          loopLabel: 'Bleib dran',
+          waitlistHeaderText: 'Die nächste Runde kommt. Sei bereit.',
+          waitlistCountSuffix: 'Studierende dabei',
+          waitlistBtnLabel: 'Benachrichtige mich',
+          waitlistSuccessText: 'Du bist dabei. Wir melden uns, wenn die nächste Runde startet. Geh üben.',
+          waitlistNote: 'Nur Uni E-Mail. Wir merken es, wenn es keine ist.',
+          footerText: '2026 LuckHack &nbsp;&bull;&nbsp; Stipendium Challenge für Schweizer Studierende &nbsp;&bull;&nbsp; luckhack.ch',
+          submitting: 'Wird gesendet...',
+          notifyShort: 'Benachrichtigen'
+        },
+        en: {
+          topbarSub: 'SCHOLARSHIP CHALLENGE &nbsp;|&nbsp; luckhack.ch',
+          chipPrizeLabel: 'PRIZE',
+          chipModeLabel: 'MODE',
+          chipTargetLabel: 'TARGET',
+          chipTargetVal: 'CH students',
+          heroTitle: 'You will figure it out.',
+          heroSub: 'There is a riddle below. Solve it. Get in. Outperform everyone else.<br>CHF 1500 per semester goes to whoever does this best. That could be you.',
+          copySshLabel: 'Copy SSH command',
+          copied: 'Copied!',
+          riddleLabel: 'Your First Challenge',
+          riddleHint: 'Not sure what SSH is? You will figure it out. That is the point.',
+          pathLabel: 'The Path',
+          stepDecodeLabel: 'Decode',
+          stepDecodeDesc: 'There is a cipher above. You know what to do.',
+          stepConnectLabel: 'Connect',
+          stepConnectDesc: 'SSH. If you do not know what that is, you will. It takes ten minutes to learn. Go learn it.',
+          stepCompeteLabel: 'Compete',
+          stepCompeteDesc: 'Stats and data challenges, auto-scored. No judges. No subjectivity. Your results speak.',
+          stepWinLabel: 'Win',
+          stepWinDesc: 'The top score at the end of each round wins. It is that simple. And that hard.',
+          prizeLabel: 'What You Win',
+          prizeSub: 'Real money. Real semester. Yours if you earn it.',
+          coversTitle: 'Covers',
+          coversTuition: 'Tuition fees',
+          coversExam: 'Exam registration fees',
+          coversBooks: 'Textbooks and course materials',
+          howTitle: 'How it works',
+          howPaid: 'Paid directly to your institution, or reimbursed with receipts',
+          howValid: 'Valid for the current semester or full remaining study',
+          howNot: 'Does not cover living expenses, housing, or food',
+          eligLabel: 'Who Can Enter',
+          eligUni: 'Enrolled at a Swiss university or Fachhochschule. ETH, EPFL, UZH, UNIBE, ZHAW, FHNW, BFH, OST, SUPSI, HSLU, others.',
+          eligEmail: 'You need a university email. Not Gmail. Not Hotmail. Your institutional address. You know where to find it.',
+          eligSolo: 'Solo. No team. Just you.',
+          pillFormat: '<b>Format:</b> individual',
+          pillLocation: '<b>Location:</b> online, SSH terminal',
+          pillLang: '<b>Language:</b> English',
+          pillElig: '<b>Eligibility:</b> Swiss universities and Fachhochschulen',
+          loopLabel: 'Stay in the Loop',
+          waitlistHeaderText: 'Next round is coming. Be ready.',
+          waitlistCountSuffix: 'students in',
+          waitlistBtnLabel: 'Notify me when next round opens',
+          waitlistSuccessText: 'You are in. We will reach you when the next round opens. Go practice.',
+          waitlistNote: 'University email only. We will know if it is not.',
+          footerText: '2026 LuckHack &nbsp;&bull;&nbsp; Scholarship Challenge for Swiss Students &nbsp;&bull;&nbsp; luckhack.ch',
+          submitting: 'Submitting...',
+          notifyShort: 'Notify me'
+        }
+      };
+
+      function t(key) {
+        return (i18n[currentLang] && i18n[currentLang][key]) || i18n.de[key] || key;
+      }
+
+      function setLang(lang) {
+        currentLang = lang;
+        document.documentElement.lang = lang;
+        document.querySelectorAll('[data-i18n]').forEach(function(el) {
+          var key = el.getAttribute('data-i18n');
+          if (i18n[lang] && i18n[lang][key] != null) el.textContent = i18n[lang][key];
+        });
+        document.querySelectorAll('[data-i18n-html]').forEach(function(el) {
+          var key = el.getAttribute('data-i18n-html');
+          if (i18n[lang] && i18n[lang][key] != null) el.innerHTML = i18n[lang][key];
+        });
+        var toggle = document.getElementById('langToggle');
+        if (toggle) toggle.textContent = lang === 'de' ? 'EN' : 'DE';
+        try { localStorage.setItem('luckhack-lang', lang); } catch(e) {}
+      }
+
+      // Restore saved language preference
+      try {
+        var saved = localStorage.getItem('luckhack-lang');
+        if (saved && saved !== 'de') setLang(saved);
+      } catch(e) {}
+
+      document.getElementById('langToggle')?.addEventListener('click', function() {
+        setLang(currentLang === 'de' ? 'en' : 'de');
+      });
+
+      /* ── Copy SSH ─────────────────────────────────────── */
       function copyText(text) {
         if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
-        const tmp = document.createElement("textarea");
+        var tmp = document.createElement("textarea");
         tmp.value = text;
         tmp.style.position = "fixed";
         tmp.style.left = "-9999px";
@@ -710,74 +857,77 @@
       }
 
       function copySsh() {
-        const ssh = document.getElementById("sshCmd")?.textContent?.trim() || "ssh play@demo.luckhack.ch";
+        var ssh = document.getElementById("sshCmd")?.textContent?.trim() || "ssh play@demo.luckhack.ch";
         copyText(ssh + " -p 2222")
-          .then(() => {
-            [document.getElementById("copySshBtn"), document.getElementById("copySshBtn2")].forEach(btn => {
-              if (btn) { btn.textContent = "Copied!"; setTimeout(() => { btn.textContent = "Copy SSH command"; }, 2000); }
+          .then(function() {
+            [document.getElementById("copySshBtn"), document.getElementById("copySshBtn2")].forEach(function(btn) {
+              if (btn) {
+                btn.textContent = t('copied');
+                setTimeout(function() { btn.textContent = t('copySshLabel'); }, 2000);
+              }
             });
           })
-          .catch(() => {});
+          .catch(function() {});
       }
 
       document.getElementById("copySshBtn")?.addEventListener("click", copySsh);
       document.getElementById("copySshBtn2")?.addEventListener("click", copySsh);
 
-      // Waitlist
-      const waitlistForm = document.getElementById("waitlistForm");
-      const waitlistEmail = document.getElementById("waitlistEmail");
-      const waitlistBtn = document.getElementById("waitlistBtn");
-      const waitlistSuccess = document.getElementById("waitlistSuccess");
-      const waitlistError = document.getElementById("waitlistError");
-      const waitlistCount = document.getElementById("waitlistCount");
+      /* ── Waitlist ─────────────────────────────────────── */
+      var waitlistForm = document.getElementById("waitlistForm");
+      var waitlistEmail = document.getElementById("waitlistEmail");
+      var waitlistBtn = document.getElementById("waitlistBtn");
+      var waitlistSuccess = document.getElementById("waitlistSuccess");
+      var waitlistError = document.getElementById("waitlistError");
+      var waitlistCount = document.getElementById("waitlistCount");
 
       async function fetchWaitlistCount() {
         try {
-          const res = await fetch("/api/waitlist/count");
+          var res = await fetch("/api/waitlist/count");
           if (res.ok) {
-            const data = await res.json();
+            var data = await res.json();
             waitlistCount.textContent = data.count || 0;
           }
         } catch (e) {}
       }
       fetchWaitlistCount();
 
-      waitlistForm?.addEventListener("submit", async (e) => {
+      waitlistForm?.addEventListener("submit", async function(e) {
         e.preventDefault();
-        const email = waitlistEmail.value.trim();
+        var email = waitlistEmail.value.trim();
         if (!email) return;
 
         waitlistBtn.disabled = true;
-        waitlistBtn.textContent = "Submitting...";
+        waitlistBtn.textContent = t('submitting');
         waitlistError.style.display = "none";
 
         try {
-          const res = await fetch("/api/waitlist", {
+          var res = await fetch("/api/waitlist", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ email }),
+            body: JSON.stringify({ email: email }),
           });
 
           if (res.ok) {
             waitlistForm.style.display = "none";
             waitlistSuccess.style.display = "block";
-            const countRes = await fetch("/api/waitlist/count");
+            var countRes = await fetch("/api/waitlist/count");
             if (countRes.ok) {
-              const data = await countRes.json();
+              var data = await countRes.json();
               waitlistCount.textContent = data.count || 0;
             }
           } else {
-            const data = await res.json().catch(() => ({}));
+            var data = await res.json().catch(function() { return {}; });
             waitlistError.textContent = data.error || "Something went wrong. Try again.";
             waitlistError.style.display = "block";
             waitlistBtn.disabled = false;
-            waitlistBtn.textContent = "Notify me";
+            waitlistBtn.textContent = t('notifyShort');
           }
         } catch (err) {
           waitlistError.textContent = "Network error. Please try again.";
           waitlistError.style.display = "block";
           waitlistBtn.disabled = false;
-          waitlistBtn.textContent = "Notify me";
+          waitlistBtn.textContent = t('notifyShort');
         }
       });
     </script>

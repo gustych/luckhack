@@ -28,10 +28,10 @@ export default function LandingPage({ css, body, script }: LandingProps) {
   return (
     <>
       <Head>
-        <title>LuckHack — Scholarship Challenge for Swiss Students</title>
+        <title>LuckHack — Stipendium Challenge für Schweizer Studierende</title>
         <meta
           name="description"
-          content="Crack the riddle. SSH into the arena. Win CHF 1500/semester for tuition, exams, and books. A stats challenge for Swiss university students."
+          content="Löse das Rätsel. SSH in die Arena. Gewinne CHF 1500/Semester für Studiengebühren, Prüfungen und Bücher. Eine Statistik Challenge für Schweizer Studierende."
         />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <style dangerouslySetInnerHTML={{ __html: css }} />
