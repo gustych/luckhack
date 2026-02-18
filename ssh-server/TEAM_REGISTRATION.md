@@ -53,7 +53,12 @@ Connect to the server using the registered SSH key:
 ssh -p 2222 username@server-host
 ```
 
-If your key is registered, you'll be authenticated and enter the LuckHack game interface.
+Or use the no-registration entry point:
+```bash
+ssh alfred.escher@demo.luckhack.ch -p 2222
+```
+
+If your key is registered (or you use a seeded user), you'll be authenticated and enter the LuckHack game interface.
 
 ## Team Management Commands
 
@@ -105,11 +110,17 @@ Team data is stored in `teams.json` in the following format:
 
 ## Authentication Flow
 
+### SSH Key Auth (registered teams)
 1. Client attempts SSH connection with public key
 2. Server looks up team by SSH key fingerprint
 3. If team found and status is "active", authentication succeeds
 4. Team ID and name are attached to the session
 5. User can now interact with the game and team management commands
+
+### Password Auth (seeded users)
+- `alfred.escher`: single-player entry point, no password required, seeded in DB on startup
+- `demo`: creates an ephemeral team per connection, no password required
+- Other users: matched by team ID, password must equal the team's `login_token`
 
 ## Error Messages
 

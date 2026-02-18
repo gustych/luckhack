@@ -57,12 +57,17 @@ This applies `pkg/db/schema.sql` (teams, sessions, wallets, ledger, bounties, du
 ### 3. Connect via SSH
 
 ```bash
-ssh -p 2222 localhost
-# or with any username:
+# Quick start (no password, no registration):
+ssh alfred.escher@demo.luckhack.ch -p 2222
+
+# Ephemeral demo session (auto-registers a throwaway team):
+ssh demo@demo.luckhack.ch -p 2222
+
+# Registered team (SSH key auth):
 ssh -p 2222 yourteam@localhost
 ```
 
-**Note**: Only registered SSH keys can connect. See [TEAM_REGISTRATION.md](TEAM_REGISTRATION.md) for details.
+**Note**: `alfred.escher` and `demo` accept any password (or empty). Registered teams use SSH key auth. See [TEAM_REGISTRATION.md](TEAM_REGISTRATION.md) for details.
 
 ## TUI Controls
 
@@ -126,6 +131,7 @@ ssh-server/
 
 ### Team Authentication
 - SSH public key validation against registered teams
+- Password auth for seeded users (`alfred.escher`, `play`) and ephemeral `demo` logins
 - Team status verification (active/suspended/banned)
 - Multiple SSH keys per team support
 - Comprehensive authentication logging
@@ -193,9 +199,9 @@ Access via: `glossary`, `glossary <term>`, or `glossary search <query>`
 
 ## Troubleshooting
 
-### "Permission denied" when connecting as demo user
+### "Permission denied" when connecting
 
-If `ssh -p 2222 demo@demo.luckhack.ch` fails with "Permission denied", check the server logs:
+If `ssh alfred.escher@demo.luckhack.ch -p 2222` or `ssh demo@demo.luckhack.ch -p 2222` fails with "Permission denied", check the server logs:
 
 ```bash
 docker compose logs ssh-game --tail 30
@@ -226,14 +232,14 @@ docker compose exec postgres psql -U luckhack -d luckhack -c "DELETE FROM team_s
 docker compose exec postgres psql -U luckhack -d luckhack -c "DELETE FROM team_ssh_keys WHERE public_key = '';"
 ```
 
-#### 3. Demo user not seeded
+#### 3. Seeded users not found
 
-Check if the demo user exists:
+Check if seeded users exist:
 ```bash
-docker compose exec postgres psql -U luckhack -d luckhack -c "SELECT id, name, login_token FROM teams WHERE id = 'play' OR name LIKE 'Demo%';"
+docker compose exec postgres psql -U luckhack -d luckhack -c "SELECT id, name, login_token FROM teams WHERE id IN ('play', 'alfred.escher') OR name LIKE 'Demo%';"
 ```
 
-If missing, restart the ssh-game container (it seeds on startup):
+If missing, restart the ssh-game container (it seeds `play` and `alfred.escher` on startup):
 ```bash
 docker compose restart ssh-game
 ```
