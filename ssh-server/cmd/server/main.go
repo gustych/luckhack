@@ -222,6 +222,18 @@ func main() {
 			} else {
 				log.Info("Seeded/Updated demo user 'play' in DB")
 			}
+
+			// Seed alfred.escher user
+			_, err = store.Exec(context.Background(), `
+			INSERT INTO teams (id, name, email, login_token, status)
+			VALUES ('alfred.escher', 'Alfred Escher', 'alfred@luckhack.ch', '', 'active')
+			ON CONFLICT (id) DO UPDATE SET status = 'active';
+		`)
+			if err != nil {
+				log.Error("Failed to seed alfred.escher in DB", "error", err)
+			} else {
+				log.Info("Seeded/Updated user 'alfred.escher' in DB")
+			}
 		}
 	}
 
@@ -366,6 +378,21 @@ func main() {
 					return false
 				}
 
+				ctx.SetValue("auth_method", "password")
+				return completeLogin(ctx, team)
+			}
+
+			// alfred.escher: single-player auto-login, no password required
+			if user == "alfred.escher" {
+				team, err := teamRegistry.GetByID("alfred.escher")
+				if err != nil {
+					// fallback: register on the fly
+					team, err = teamRegistry.Register("Alfred Escher", "alfred@luckhack.ch", "")
+					if err != nil {
+						log.Error("Failed to register alfred.escher", "error", err)
+						return false
+					}
+				}
 				ctx.SetValue("auth_method", "password")
 				return completeLogin(ctx, team)
 			}

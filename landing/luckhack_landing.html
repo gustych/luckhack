@@ -588,19 +588,18 @@
 <span class="ok">│</span> The arena is live. Credentials are encoded below.          <span class="ok">│</span>
 <span class="ok">│</span> Decode to connect. Best challenger wins.                   <span class="ok">│</span>
 <span class="ok">│</span>                                                             <span class="ok">│</span>
-<span class="ok">│</span>  encoded: <span class="warn">"ffu cynl@qrzb.yhpxunpx.pu"</span>                      <span class="ok">│</span>
+<span class="ok">│</span>  encoded: <span class="warn">"ffu nyserq.rfpure@qrzb.yhpxunpx.pu -c 2222"</span>     <span class="ok">│</span>
 <span class="ok">│</span>  cipher:   <span class="accent2">ROT13</span>                                            <span class="ok">│</span>
 <span class="ok">│</span>  hint:     <span class="muted">echo "..." | tr 'A-Za-z' 'N-ZA-Mn-za-m'</span>          <span class="ok">│</span>
 <span class="ok">└─────────────────────────────────────────────────────────────┘</span>
 
-  decoded: <span class="ok" id="sshCmd">ssh play@demo.luckhack.ch</span>
-  port:    <span class="accent2">2222</span>
+  decoded: <span class="ok" id="sshCmd">ssh alfred.escher@demo.luckhack.ch -p 2222</span>
           </div>
           <div class="actions" style="margin-top: 14px;">
             <button class="action primary" type="button" id="copySshBtn2" data-i18n="copySshLabel">SSH Befehl kopieren</button>
           </div>
           <p style="margin: 12px 0 0; color: var(--muted2); font-size: 11px;" data-i18n="riddleHint">
-            Nicht sicher, was SSH ist? Du wirst es herausfinden. Darum geht es.
+            Nicht sicher, was SSH ist? Öffne ein Terminal, tippe den Befehl ein. Du wirst es herausfinden.
           </p>
         </section>
 
@@ -723,7 +722,7 @@
           copySshLabel: 'SSH Befehl kopieren',
           copied: 'Kopiert!',
           riddleLabel: 'Deine erste Aufgabe',
-          riddleHint: 'Nicht sicher, was SSH ist? Du wirst es herausfinden. Darum geht es.',
+          riddleHint: 'Nicht sicher, was SSH ist? Öffne ein Terminal, tippe den Befehl ein. Du wirst es herausfinden.',
           pathLabel: 'Der Weg',
           stepDecodeLabel: 'Entschlüsseln',
           stepDecodeDesc: 'Oben steht ein Chiffre. Du weisst, was zu tun ist.',
@@ -772,7 +771,7 @@
           copySshLabel: 'Copy SSH command',
           copied: 'Copied!',
           riddleLabel: 'Your First Challenge',
-          riddleHint: 'Not sure what SSH is? You will figure it out. That is the point.',
+          riddleHint: 'Not sure what SSH is? Open a terminal, type the command. You will figure it out.',
           pathLabel: 'The Path',
           stepDecodeLabel: 'Decode',
           stepDecodeDesc: 'There is a cipher above. You know what to do.',
@@ -857,8 +856,8 @@
       }
 
       function copySsh() {
-        var ssh = document.getElementById("sshCmd")?.textContent?.trim() || "ssh play@demo.luckhack.ch";
-        copyText(ssh + " -p 2222")
+        var ssh = document.getElementById("sshCmd")?.textContent?.trim() || "ssh alfred.escher@demo.luckhack.ch -p 2222";
+        copyText(ssh)
           .then(function() {
             [document.getElementById("copySshBtn"), document.getElementById("copySshBtn2")].forEach(function(btn) {
               if (btn) {

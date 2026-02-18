@@ -230,11 +230,19 @@ func (r *Registry) GetByID(id string) (*Team, error) {
 	defer r.mu.RUnlock()
 
 	team, exists := r.teams[id]
-	if !exists {
-		return nil, ErrTeamNotFound
+	if exists {
+		return team, nil
 	}
 
-	return team, nil
+	// Fall through to Postgres store for DB-seeded users (e.g. play, alfred.escher)
+	if r.store != nil {
+		st, err := r.store.GetByID(context.Background(), id)
+		if err == nil {
+			return fromStorageTeam(st), nil
+		}
+	}
+
+	return nil, ErrTeamNotFound
 }
 
 // GetBySSHKey retrieves a team by SSH public key
