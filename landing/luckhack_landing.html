@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>LuckHack — SSH-Only Statistics Hackathon for Reward Distributions</title>
+    <title>LuckHack — Scholarship Challenge for Swiss Students</title>
     <meta
       name="description"
-      content="LuckHack is a 24h, SSH-only, auto-scored statistics tournament for reward distributions (including token airdrops). Forecast, act, and settle in a sandbox arena — with in-game auctions, bounties, and duels."
+      content="Crack the riddle. SSH into the arena. Win CHF 1500/semester for tuition, exams, and books. A stats challenge for Swiss university students."
     />
     <style>
       :root {
@@ -74,13 +74,13 @@
       }
 
       .topbar-inner {
-        max-width: 1320px;
+        max-width: 900px;
         margin: 0 auto;
         padding: 14px 16px;
-        display: grid;
-        grid-template-columns: 1.15fr 0.85fr;
+        display: flex;
         gap: 12px;
         align-items: center;
+        justify-content: space-between;
       }
 
       .brand {
@@ -139,14 +139,12 @@
       }
 
       .main {
-        max-width: 1320px;
+        max-width: 900px;
         width: 100%;
         margin: 0 auto;
-        padding: 14px 16px;
+        padding: 32px 16px;
         display: grid;
-        grid-template-columns: 240px 1fr 380px;
-        gap: 12px;
-        align-items: start;
+        gap: 20px;
       }
 
       .panel {
@@ -173,81 +171,8 @@
         z-index: 1;
       }
 
-      .nav {
-        padding: 10px;
-      }
-
-      .nav .title {
-        margin: 6px 8px 10px;
-        color: var(--muted);
-        font-size: 12px;
-      }
-
-      .nav button {
-        width: 100%;
-        text-align: left;
-        padding: 10px 12px;
-        border-radius: 0;
-        border: 1px solid transparent;
-        background: transparent;
-        color: var(--text);
-        cursor: pointer;
-        font: inherit;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 10px;
-      }
-
-      .nav button:hover {
-        background: rgba(72, 255, 161, 0.08);
-      }
-
-      .nav button[aria-current="page"] {
-        border-color: rgba(72, 255, 161, 0.35);
-        background: linear-gradient(135deg, rgba(72, 255, 161, 0.14), rgba(70, 212, 255, 0.08));
-      }
-
-      .nav .quick {
-        margin: 12px 8px 0;
-        display: grid;
-        gap: 8px;
-      }
-
-      .actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-      }
-
-      a.action,
-      button.action {
-        border: 1px solid rgba(72, 255, 161, 0.25);
-        border-radius: 0;
-        padding: 10px 12px;
-        background: rgba(17, 33, 24, 0.45);
-        color: var(--text);
-        cursor: pointer;
-        font: inherit;
-        text-decoration: none;
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-      }
-
-      a.action:hover,
-      button.action:hover {
-        border-color: rgba(72, 255, 161, 0.45);
-      }
-
-      a.action.primary,
-      button.action.primary {
-        border-color: rgba(72, 255, 161, 0.45);
-        background: linear-gradient(135deg, rgba(72, 255, 161, 0.2), rgba(70, 212, 255, 0.1));
-      }
-
       .view {
-        padding: 14px;
+        padding: 28px;
       }
 
       .view h2 {
@@ -264,10 +189,10 @@
       }
 
       .rule {
-        margin-top: 12px;
+        margin-top: 16px;
         border: 1px dashed rgba(72, 255, 161, 0.35);
         border-radius: 0;
-        padding: 12px;
+        padding: 16px;
         background: rgba(0, 0, 0, 0.2);
       }
 
@@ -277,15 +202,45 @@
         gap: 10px;
       }
 
+      .grid4 {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 10px;
+      }
+
       .card {
         border: 1px solid rgba(72, 255, 161, 0.18);
         border-radius: 0;
-        padding: 10px;
+        padding: 14px;
         background: rgba(0, 0, 0, 0.18);
       }
 
       .card b {
         color: var(--accent2);
+      }
+
+      .card .step-num {
+        font-size: 20px;
+        color: var(--accent);
+        font-weight: 900;
+        display: block;
+        margin-bottom: 6px;
+      }
+
+      .card .step-label {
+        font-size: 11px;
+        color: var(--muted);
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        display: block;
+        margin-bottom: 8px;
+      }
+
+      .card p {
+        margin: 6px 0 0;
+        color: var(--muted);
+        font-size: 12px;
+        line-height: 1.5;
       }
 
       ul {
@@ -329,69 +284,6 @@
         color: var(--accent);
       }
 
-      .side {
-        display: grid;
-        grid-template-rows: auto 1fr auto;
-      }
-
-      .side-head {
-        padding: 12px;
-        border-bottom: 1px solid rgba(72, 255, 161, 0.14);
-        display: flex;
-        justify-content: space-between;
-        align-items: baseline;
-        gap: 10px;
-      }
-
-      .side-head b {
-        color: var(--accent);
-        font-weight: 900;
-        font-size: 12px;
-      }
-
-      .side-head small {
-        color: var(--muted);
-        font-size: 12px;
-      }
-
-      .screen-nav {
-        padding: 10px;
-        border-bottom: 1px solid rgba(72, 255, 161, 0.14);
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-        background: rgba(0, 0, 0, 0.18);
-      }
-
-      .tag {
-        border: 1px solid rgba(72, 255, 161, 0.22);
-        background: rgba(0, 0, 0, 0.22);
-        border-radius: 0;
-        padding: 6px 10px;
-        color: var(--muted);
-        font-size: 12px;
-        cursor: pointer;
-      }
-
-      .tag[aria-pressed="true"] {
-        color: var(--text);
-        border-color: rgba(72, 255, 161, 0.45);
-        background: linear-gradient(135deg, rgba(72, 255, 161, 0.2), rgba(70, 212, 255, 0.1));
-      }
-
-      .screen {
-        padding: 12px;
-        overflow: auto;
-      }
-
-      .screen pre {
-        margin: 0;
-        white-space: pre;
-        font-size: 11px;
-        line-height: 1.35;
-        color: rgba(208, 255, 227, 0.86);
-      }
-
       .ok {
         color: var(--accent);
       }
@@ -412,42 +304,106 @@
         color: var(--muted);
       }
 
-      .receipts {
-        border-top: 1px solid rgba(72, 255, 161, 0.14);
-        padding: 10px 12px;
-        background: rgba(0, 0, 0, 0.16);
-        color: var(--muted);
-        font-size: 12px;
-        line-height: 1.5;
-        min-height: 48px;
-      }
-
-      .bottombar {
-        border-top: 1px solid var(--border);
-        background: rgba(6, 10, 7, 0.78);
-        backdrop-filter: blur(12px);
-      }
-
-      .bottombar-inner {
-        max-width: 1320px;
-        margin: 0 auto;
-        padding: 10px 16px;
-        display: grid;
-        grid-template-columns: auto 1fr auto;
-        gap: 10px;
-        align-items: center;
-      }
-
       .muted2 {
         color: var(--muted2);
       }
 
-      .waitlist {
-        margin-top: 16px;
+      .hero-ascii {
+        font-size: 11px;
+        line-height: 1.3;
+        color: var(--accent);
+        margin: 0 0 20px;
+        white-space: pre;
+        overflow: auto;
+      }
+
+      .hero-title {
+        font-size: 22px;
+        font-weight: 900;
+        color: var(--text);
+        margin: 0 0 8px;
+        font-family: var(--mono);
+        letter-spacing: 0.02em;
+      }
+
+      .hero-sub {
+        font-size: 13px;
+        color: var(--muted);
+        margin: 0 0 20px;
+        line-height: 1.6;
+      }
+
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      button.action {
+        border: 1px solid rgba(72, 255, 161, 0.25);
+        border-radius: 0;
+        padding: 10px 16px;
+        background: rgba(17, 33, 24, 0.45);
+        color: var(--text);
+        cursor: pointer;
+        font: inherit;
+        font-size: 13px;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      button.action:hover {
+        border-color: rgba(72, 255, 161, 0.45);
+      }
+
+      button.action.primary {
+        border-color: rgba(72, 255, 161, 0.45);
+        background: linear-gradient(135deg, rgba(72, 255, 161, 0.2), rgba(70, 212, 255, 0.1));
+      }
+
+      .terminal-block {
+        background: rgba(0, 0, 0, 0.35);
+        border: 1px solid rgba(72, 255, 161, 0.3);
         padding: 16px;
-        border: 2px solid var(--accent);
-        border-radius: var(--radius);
-        background: linear-gradient(135deg, rgba(72, 255, 161, 0.12), rgba(70, 212, 255, 0.08));
+        font-size: 12px;
+        line-height: 1.6;
+        white-space: pre;
+        overflow: auto;
+        position: relative;
+      }
+
+      .terminal-block .tb-title {
+        color: var(--accent);
+        display: block;
+        margin-bottom: 10px;
+        font-weight: 700;
+        white-space: normal;
+      }
+
+      .prize-amount {
+        font-size: 36px;
+        font-weight: 900;
+        color: var(--warn);
+        display: block;
+        margin: 4px 0 8px;
+        font-family: var(--mono);
+      }
+
+      .section-label {
+        font-size: 11px;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--muted2);
+        margin: 0 0 10px;
+        display: block;
+      }
+
+      .waitlist {
+        margin-top: 0;
+        padding: 0;
+        border: none;
+        background: none;
       }
 
       .waitlist-header {
@@ -459,7 +415,7 @@
 
       .waitlist-header h3 {
         margin: 0;
-        font-size: 14px;
+        font-size: 13px;
         color: var(--accent);
       }
 
@@ -544,9 +500,31 @@
         font-size: 12px;
       }
 
-      @media (max-width: 1180px) {
-        .main {
+      .bottombar {
+        border-top: 1px solid var(--border);
+        background: rgba(6, 10, 7, 0.78);
+        backdrop-filter: blur(12px);
+      }
+
+      .bottombar-inner {
+        max-width: 900px;
+        margin: 0 auto;
+        padding: 10px 16px;
+        text-align: center;
+      }
+
+      @media (max-width: 640px) {
+        .grid2 {
           grid-template-columns: 1fr;
+        }
+        .grid4 {
+          grid-template-columns: 1fr 1fr;
+        }
+        .hero-ascii {
+          font-size: 9px;
+        }
+        .prize-amount {
+          font-size: 28px;
         }
       }
     </style>
@@ -558,623 +536,166 @@
           <div class="brand">
             <div class="sig" aria-hidden="true"></div>
             <div>
-              <h1>LuckHack // Create Your Own Luck. Hack the Odds.</h1>
-              <small>
-                A 24h SSH-only statistics tournament where you turn "reward distribution luck" into expected value via forecasting + experiment design.
-              </small>
+              <h1>LUCKHACK</h1>
+              <small>SCHOLARSHIP CHALLENGE &nbsp;|&nbsp; luckhack.ch</small>
             </div>
           </div>
           <div class="hud" aria-label="fast facts">
-            <div class="chip"><b>MODE</b>=ssh_tui</div>
-            <div class="chip"><b>DURATION</b>=<span class="warn">24h</span></div>
-            <div class="chip"><b>PRIZES</b>=$<span class="warn">50k</span></div>
-            <div class="chip"><b>SIZE</b>≈200 participants</div>
-            <div class="chip"><b>TIE</b>=forecast→cost→mt</div>
+            <div class="chip"><b>PRIZE</b>=<span class="warn">CHF 1500</span>/sem</div>
+            <div class="chip"><b>MODE</b>=ssh_arena</div>
+            <div class="chip"><b>TARGET</b>=CH students</div>
           </div>
         </div>
       </header>
 
       <main class="main">
-        <aside class="panel nav" aria-label="navigation">
-          <div class="title">SECTIONS</div>
-          <button type="button" data-view="overview" aria-current="page">overview</button>
-          <button type="button" data-view="phases">phases</button>
-          <button type="button" data-view="join">join via ssh</button>
-          <button type="button" data-view="economy">tokens & games</button>
-          <button type="button" data-view="prizes">prizes & scoring</button>
-          <button type="button" data-view="sponsors">sponsors</button>
-          <button type="button" data-view="faq">faq</button>
 
-        </aside>
-
-        <section class="panel view" aria-label="content">
-          <div class="viewpane" data-view="overview">
-            <h2>overview</h2>
-            <p>
-              LuckHack is the first statistics-first hackathon format where "hacking" means <span class="ok">creating more opportunities</span>
-              by measuring uncertainty, running efficient experiments, and optimizing expected value — not by getting lucky.
-            </p>
-
-            <div class="waitlist" id="waitlistSection">
-              <div class="waitlist-header">
-                <h3>🎯 Join the Waitlist</h3>
-                <div class="waitlist-count"><b id="waitlistCount">0</b> teams registered</div>
-              </div>
-              <form class="waitlist-form" id="waitlistForm">
-                <input type="email" id="waitlistEmail" placeholder="your@email.com" required />
-                <button type="submit" id="waitlistBtn">Join Waitlist</button>
-              </form>
-              <div class="waitlist-success" id="waitlistSuccess">
-                ✓ You're on the list! We'll notify you when registration opens.
-              </div>
-              <div class="waitlist-error" id="waitlistError"></div>
-            </div>
-
-            <div class="rule">
-              <div class="grid2">
-                <div class="card">
-	                  <div><b>What you do</b></div>
-	                  <ul>
-		                    <li>Play a sandbox “reward distribution arena” with 8–10 protocols (DEX, lending, bridge, NFT, etc.).</li>
-		                    <li>Before acting, submit probabilistic forecasts (mean + uncertainty).</li>
-		                    <li>Spend a strict budget to run experiments and earn a share of fixed reward pools.</li>
-		                    <li>Everything is auto-scored and auditable; no judging panels.</li>
-	                  </ul>
-	                </div>
-	                <div class="card">
-	                  <div><b>Why it’s different</b></div>
-	                  <ul>
-	                    <li>Serious stats: proper scoring rewards calibration, not confidence theater.</li>
-	                    <li>Visceral stakes: fixed epoch pools + a live “if ended now” payout meter.</li>
-	                    <li>Game mechanics are inside the system: auctions, bounties, duels.</li>
-	                    <li>SSH-only terminal UI: fast, fair, and log-based.</li>
-	                    <li>Sponsor-safe: simulation + historical forensics; no live-protocol exploitation.</li>
-	                  </ul>
-	                </div>
-	              </div>
-	              <div class="callout">
-	                <div class="pill"><b>Format</b>: online, 24 hours</div>
-	                <div class="pill"><b>Prize pool</b>: $50k (target)</div>
-	                <div class="pill"><b>Stakes</b>: fixed pools + payout meter</div>
-	                <div class="pill"><b>Audience</b>: students / academics (stats, DS)</div>
-	                <div class="pill"><b>Team identity</b>: one team = one identity</div>
-	              </div>
-	            </div>
-
-            <div class="rule">
-              <div class="muted">Fast start</div>
-              <p style="margin-top: 6px">
-                If you can run one command, you can play:
-                <code id="sshCmd">ssh play@arena.luckhack.example</code>
-              </p>
-              <div class="actions" style="margin-top: 10px">
-                <button class="action primary" type="button" id="copySshBtn">Copy SSH command</button>
-                <button class="action" type="button" data-screen="login">Show login screen</button>
-              </div>
-              <p class="muted2" style="margin-top: 10px">
-                The real host will be announced (this is a placeholder). You’ll use any SSH client (Terminal, iTerm, Windows PowerShell).
-              </p>
-            </div>
+        <!-- HERO -->
+        <section class="panel view">
+          <pre class="hero-ascii">
+  _    _   _  _____ _  __ _   _    _    ___ _  __
+ | |  | | | |/ ____| |/ /| | | |  / \  / __| |/ /
+ | |  | | | | |    | ' / | |_| | / _ \| |__| ' /
+ | |__| |_| | |____| . \ |  _  |/ ___ \  __| . \
+ |_____\___/ \_____|_|\_\|_| |_/_/   \_\___|_|\_\</pre>
+          <div class="hero-title">You will figure it out.</div>
+          <div class="hero-sub">
+            There is a riddle below. Solve it. Get in. Outperform everyone else.<br>
+            CHF 1500 per semester goes to whoever does this best. That could be you.
           </div>
-
-          <div class="viewpane" data-view="phases" style="display: none">
-            <h2>phases</h2>
-            <p>LuckHack is designed so the “game” is inside the system: points, tokens, and rankings update automatically.</p>
-
-            <div class="rule">
-              <div class="grid2">
-                <div class="card">
-                  <div><b>Phase A — Qualifiers (lead-up)</b></div>
-                  <ul>
-                    <li>3–5 short, auto-scored challenges in the weeks before the main event.</li>
-                    <li>You earn <code>MT</code> (Merit Tokens) for performance.</li>
-                    <li>You can enter the main event by qualifying or by using <code>AT</code> to skip the gate.</li>
-                  </ul>
-                </div>
-                <div class="card">
-                  <div><b>Phase B — Token Bank (pre-event)</b></div>
-                  <ul>
-                    <li>Hold <code>MT</code> (for flexibility + tie-breaker) or invest it into capabilities.</li>
-                    <li>Capabilities are things like oracle slots, hints, or small replays (all capped).</li>
-                    <li>No “pay-to-win”: competitive advantages are bought with <code>MT</code>, not purchased.</li>
-                  </ul>
-                </div>
-              </div>
-            </div>
-
-            <div class="rule">
-              <div class="card">
-	                <div><b>Phase C — Main Event (24h Open Arena)</b></div>
-	                <ul>
-	                  <li>The main event runs in epochs. Each epoch is: <code>FORECAST → ACTION → SETTLE</code>.</li>
-	                  <li><b>Forecast</b>: submit EV + uncertainty before acting (proper scoring rewards calibration).</li>
-	                  <li><b>Action</b>: spend limited budget to compete for shares of fixed protocol pools (like a real reward distribution allocation).</li>
-	                  <li><b>Settle</b>: deterministic settlement + standardized data release + leaderboard update.</li>
-	                  <li>The leaderboard shows a live “if ended now” payout estimate based on the published prize ladder.</li>
-	                  <li>A mid-event <span class="warn">twist</span> changes or adds rules so robustness beats overfitting.</li>
-	                </ul>
-	              </div>
-              <div class="actions" style="margin-top: 10px">
-                <button class="action" type="button" data-screen="arena">Show arena</button>
-                <button class="action" type="button" data-screen="forecast">Show forecast</button>
-                <button class="action" type="button" data-screen="settle">Show settlement</button>
-              </div>
-            </div>
-
-            <div class="rule">
-              <div class="card">
-                <div><b>Open arena vs bracket (brief)</b></div>
-                <ul>
-                  <li><b>Open arena</b>: everyone plays the same 24h league; you climb a continuous leaderboard.</li>
-                  <li><b>Bracket</b>: elimination rounds; one loss can end your run early (more like esports playoffs).</li>
-                  <li>LuckHack v1 uses <b>open arena</b> to maximize learning and playtime.</li>
-                </ul>
-              </div>
-            </div>
+          <div class="actions">
+            <button class="action primary" type="button" id="copySshBtn">Copy SSH command</button>
           </div>
+        </section>
 
-          <div class="viewpane" data-view="join" style="display: none">
-            <h2>join via ssh</h2>
-            <p>Participation is intentionally simple: connect over SSH and play inside a locked-down terminal app.</p>
+        <!-- RIDDLE -->
+        <section class="panel view">
+          <span class="section-label">Your First Challenge</span>
+          <div class="terminal-block">
+<span class="tb-title">┌─ MISSION BRIEF ───────────────────────────────────────────┐</span>
+<span class="ok">│</span> The arena is live. Credentials are encoded below.          <span class="ok">│</span>
+<span class="ok">│</span> Decode to connect. Best challenger wins.                   <span class="ok">│</span>
+<span class="ok">│</span>                                                             <span class="ok">│</span>
+<span class="ok">│</span>  encoded: <span class="warn">"ffu cynl@qrzb.yhpxunpx.pu"</span>                      <span class="ok">│</span>
+<span class="ok">│</span>  cipher:   <span class="accent2">ROT13</span>                                            <span class="ok">│</span>
+<span class="ok">│</span>  hint:     <span class="muted">echo "..." | tr 'A-Za-z' 'N-ZA-Mn-za-m'</span>          <span class="ok">│</span>
+<span class="ok">└─────────────────────────────────────────────────────────────┘</span>
 
-            <div class="rule">
-              <div class="grid2">
-                <div class="card">
-                  <div><b>Step 1 — Register</b></div>
-                  <ul>
-                    <li>Form a team (typical: 2–4 people; solo allowed).</li>
-                    <li>One identity per team.</li>
-                    <li>Audience: students/academics in statistics / data science.</li>
-                  </ul>
-                </div>
-                <div class="card">
-                  <div><b>Step 2 — Get access</b></div>
-                  <ul>
-                    <li>Create an SSH key (recommended): <code>ssh-keygen -t ed25519</code></li>
-                    <li>Upload the public key at check-in.</li>
-                    <li>Optionally bind that key to a team wallet by signing a nonce (one wallet per team).</li>
-                  </ul>
-                </div>
-              </div>
-            </div>
-
-            <div class="rule">
-              <div class="card">
-                <div><b>Step 3 — Connect and play</b></div>
-                <ul>
-                  <li>Open a terminal and run: <code>ssh play@arena.luckhack.example</code></li>
-                  <li>You land inside the LuckHack TUI (no shell). Use hotkeys to switch views.</li>
-                  <li>All actions are commands, validated server-side, and appended to an audit log.</li>
-                </ul>
-              </div>
-              <div class="actions" style="margin-top: 10px">
-                <button class="action" type="button" data-screen="commands">Show commands</button>
-                <a class="action primary" href="./LUCKHACK_INTERFACE_SSH_TERMINAL.md">Read SSH interface spec</a>
-              </div>
-            </div>
-
-            <div class="rule">
-              <div class="card">
-                <div><b>AI assist (optional, controlled)</b></div>
-                <ul>
-                  <li>In-terminal AI can propose a command plan from your intent.</li>
-                  <li>Nothing executes until you approve: <code>ai suggest → ai show → ai approve</code>.</li>
-                  <li>Fairness options: same allowance per team, sponsor credits, or none.</li>
-                </ul>
-              </div>
-              <div class="actions" style="margin-top: 10px">
-                <button class="action" type="button" data-screen="ai">Show AI suggest/approve</button>
-              </div>
-            </div>
+  decoded: <span class="ok" id="sshCmd">ssh play@demo.luckhack.ch</span>
+  port:    <span class="accent2">2222</span>
           </div>
-
-          <div class="viewpane" data-view="economy" style="display: none">
-            <h2>tokens & games</h2>
-            <p>
-              Two balances keep incentives aligned: you can pay to enter, but you can’t pay to win. The fun “hacking” happens through in-system
-              auctions, bounties, and duels.
-            </p>
-
-            <div class="rule">
-              <div class="grid2">
-                <div class="card">
-                  <div><b>AT — Access Tokens (ticket / skip)</b></div>
-                  <ul>
-                    <li>Purchased (or scholarship).</li>
-                    <li>Used for entry fees and skipping qualifier gates.</li>
-                    <li><span class="warn">Never</span> buys competitive power (no auctions, no hints, no budget boosts).</li>
-                  </ul>
-                </div>
-                <div class="card">
-                  <div><b>MT — Merit Tokens (earned)</b></div>
-                  <ul>
-                    <li>Earned via qualifiers + in-event bounties + duels.</li>
-                    <li>Spent on information/capabilities (all capped) and duel entries.</li>
-                    <li>Not part of score; final tie-breaker uses <code>MT remaining</code> (after ForecastScore and Cost).</li>
-                  </ul>
-                </div>
-              </div>
-            </div>
-
-            <div class="rule">
-              <div class="grid2">
-                <div class="card">
-                  <div><b>Auctions (MT-only)</b></div>
-                  <ul>
-                    <li>Sealed-bid, uniform-price.</li>
-                    <li>Scarce items: oracle query slots, high-signal hints.</li>
-                    <li>Per-team caps prevent whales.</li>
-                  </ul>
-                </div>
-                <div class="card">
-                  <div><b>Bounties (auto-scored)</b></div>
-                  <ul>
-                    <li>Fixed MT pools per epoch.</li>
-                    <li>Rewards calibration, discovery, efficiency, robustness.</li>
-                    <li>No manual review required.</li>
-                  </ul>
-                </div>
-                <div class="card">
-                  <div><b>Duels (matchmade)</b></div>
-                  <ul>
-                    <li>Entry MT is burned; rewards come from a fixed pool.</li>
-                    <li>No peer-to-peer MT transfer (prevents “intentional loss” abuse).</li>
-                    <li>Capped per team so duels add spice, not dominance.</li>
-                  </ul>
-                </div>
-                <div class="card">
-                  <div><b>Why this works</b></div>
-                  <ul>
-                    <li>Skipping gets access, but not MT.</li>
-                    <li>Playing qualifiers dominates paying to skip.</li>
-                    <li>Strategy is about information + allocation, not brute spending.</li>
-                  </ul>
-                </div>
-              </div>
-              <div class="actions" style="margin-top: 10px">
-                <button class="action" type="button" data-screen="market">Show auction house</button>
-                <button class="action" type="button" data-screen="bounties">Show bounty board</button>
-                <button class="action" type="button" data-screen="duels">Show duels</button>
-              </div>
-            </div>
+          <div class="actions" style="margin-top: 14px;">
+            <button class="action primary" type="button" id="copySshBtn2">Copy SSH command</button>
           </div>
+          <p style="margin: 12px 0 0; color: var(--muted2); font-size: 11px;">
+            Not sure what SSH is? You will figure it out. That is the point.
+          </p>
+        </section>
 
-          <div class="viewpane" data-view="prizes" style="display: none">
-            <h2>prizes & scoring</h2>
-            <p>Prizes are rank-based (fiat). “Tokens” are in-game tournament chips and are not redeemable.</p>
-
-	            <div class="rule">
-	              <div class="card">
-	                <div><b>Prize pool (target)</b></div>
-	                <ul>
-	                  <li>Total: <span class="warn">$50,000</span></li>
-	                  <li>Distributed across overall winners + auto-scored side categories (no manual judging).</li>
-	                  <li>The SSH TUI shows a live “if ended now” payout estimate from the published prize ladder.</li>
-	                  <li>Exact split can be tuned per sponsor lineup.</li>
-	                </ul>
-	              </div>
-	            </div>
-
-	            <div class="rule">
-	              <div class="card">
-	                <div><b>Example prize ladder (illustrative)</b></div>
-	                <ul>
-	                  <li>#1: $15k • #2: $10k • #3: $7k</li>
-	                  <li>#4: $5k • #5: $4k • #6: $3k</li>
-	                  <li>#7: $2k • #8: $1.5k • #9: $1.5k • #10: $1k</li>
-	                </ul>
-	              </div>
-	            </div>
-
-            <div class="rule">
-              <div class="grid2">
-                <div class="card">
-                  <div><b>Combined score</b></div>
-                  <ul>
-                    <li><code>CombinedScore = GameScore + β·ForecastScore</code></li>
-                    <li><code>ForecastScore</code> uses a proper scoring rule (calibration matters).</li>
-                    <li><code>GameScore</code> rewards points and penalizes cost/risk.</li>
-                  </ul>
-                </div>
-                <div class="card">
-                  <div><b>Tie-breakers (locked)</b></div>
-                  <ul>
-                    <li><code>ForecastScore → Cost → MT remaining</code></li>
-                    <li>MT is not a score booster, but efficient teams tend to keep more of it.</li>
-                  </ul>
-                </div>
-              </div>
-              <div class="actions" style="margin-top: 10px">
-                <button class="action" type="button" data-screen="leaderboard">Show leaderboard</button>
-              </div>
+        <!-- HOW IT WORKS -->
+        <section class="panel view">
+          <span class="section-label">The Path</span>
+          <div class="grid4">
+            <div class="card">
+              <span class="step-num">1</span>
+              <span class="step-label">Decode</span>
+              <p>There is a cipher above. You know what to do.</p>
             </div>
-          </div>
-
-          <div class="viewpane" data-view="sponsors" style="display: none">
-            <h2>sponsors</h2>
-            <p>We’re building a repeatable “CTF for statistics” platform. Sponsors fund prizes and (optionally) the simulator + SSH TUI build.</p>
-
-            <div class="rule">
-              <div class="grid2">
-                <div class="card">
-                  <div><b>What sponsors get</b></div>
-                  <ul>
-                    <li>A sponsor-safe way to reach strong statistics talent (students/academics).</li>
-                    <li>Optional sponsored protocol/bounty inside the sandbox (no live protocol risk).</li>
-                    <li>Recruiting visibility and a leaderboard-based narrative.</li>
-                  </ul>
-                </div>
-                <div class="card">
-                  <div><b>Budget reality (first run)</b></div>
-                  <ul>
-                    <li>Prize pool target: <span class="warn">$50k</span></li>
-                    <li>Run costs (ops/legal/infra/AI/contingency): ~<span class="warn">$25k</span></li>
-                    <li>Build cost (sim + scoring + SSH TUI): ~<span class="warn">$70k</span></li>
-                  </ul>
-                </div>
-              </div>
-              <div class="card" style="margin-top: 10px">
-                <div><b>Sponsor ask (illustrative)</b></div>
-                <ul>
-                  <li>Event sponsors (prizes + run costs): ~<span class="warn">$70k</span> after tickets.</li>
-                  <li>Platform sponsor (one-time build): ~<span class="warn">$70k</span>.</li>
-                  <li>Total fundraising target for v1: ~<span class="warn">$140k</span>.</li>
-                </ul>
-              </div>
-              <div class="actions" style="margin-top: 10px">
-                <a class="action primary" href="./LUCKHACK_FINANCIAL_MODEL.md">Open financial model</a>
-                <a class="action" href="./LUCKHACK_EVENT_ARC_TOKENS_OPEN_ARENA.md">Open token arc</a>
-              </div>
+            <div class="card">
+              <span class="step-num">2</span>
+              <span class="step-label">Connect</span>
+              <p>SSH. If you do not know what that is, you will. It takes ten minutes to learn. Go learn it.</p>
             </div>
-          </div>
-
-          <div class="viewpane" data-view="faq" style="display: none">
-            <h2>faq</h2>
-            <p>Short answers for people who don’t live in terminals or crypto.</p>
-
-            <div class="rule">
-              <div class="card">
-                <div><b>Is this gambling?</b></div>
-                <p>
-                  No. LuckHack is a skills tournament. Tokens are in-game chips used only inside the game. Prizes are fixed fiat payouts based on
-                  rank; there is no token “cash-out rate”.
-                </p>
-              </div>
-              <div class="card" style="margin-top: 10px">
-                <div><b>Do I need a crypto wallet?</b></div>
-                <p>
-                  For v1, a wallet can be used as “one team = one identity” (sign a nonce at check-in). If we want maximum accessibility, the
-                  event can also run on SSH-key identity only.
-                </p>
-              </div>
-              <div class="card" style="margin-top: 10px">
-                <div><b>Is this about real reward distributions?</b></div>
-                <p>
-                  The main event is a sandbox simulator (safe and fair). We can also run “historical forensics” on past reward distributions
-                  using withheld ground truth. We do not prize or encourage live-protocol exploitation.
-                </p>
-              </div>
-              <div class="card" style="margin-top: 10px">
-                <div><b>What did you mean by “role switching”?</b></div>
-                <p>
-                  In a Red/Blue format, teams would alternate between “attacker” and “defender” roles each round to keep things fair. LuckHack v1
-                  doesn’t use Red/Blue; it’s an open arena plus optional duels.
-                </p>
-              </div>
-              <div class="actions" style="margin-top: 10px">
-                <a class="action primary" href="./LUCKHACK_IDEA_SHEET.md">Read full concept</a>
-                <a class="action" href="./luckhack_ui_terminal_v2.html">See the TUI mock</a>
-              </div>
+            <div class="card">
+              <span class="step-num">3</span>
+              <span class="step-label">Compete</span>
+              <p>Stats and data challenges, auto-scored. No judges. No subjectivity. Your results speak.</p>
+            </div>
+            <div class="card">
+              <span class="step-num">4</span>
+              <span class="step-label">Win</span>
+              <p>The top score at the end of each round wins. It is that simple. And that hard.</p>
             </div>
           </div>
         </section>
 
-        <aside class="panel side" aria-label="demo">
-          <div class="side-head">
-            <div>
-              <b>GENERATED SCREENS</b>
-              <small>Concept visuals (SSH TUI)</small>
+        <!-- PRIZE -->
+        <section class="panel view">
+          <span class="section-label">What You Win</span>
+          <span class="prize-amount">CHF 1500 / Semester</span>
+          <p style="margin: 0 0 14px; color: var(--muted); font-size: 13px;">
+            Real money. Real semester. Yours if you earn it.
+          </p>
+          <div class="grid2">
+            <div class="card">
+              <b>Covers</b>
+              <ul>
+                <li>Tuition fees</li>
+                <li>Exam registration fees</li>
+                <li>Textbooks and course materials</li>
+              </ul>
             </div>
-            <small><span class="muted">click to preview</span></small>
+            <div class="card">
+              <b>How it works</b>
+              <ul>
+                <li>Paid directly to your institution, or reimbursed with receipts</li>
+                <li>Valid for the current semester or full remaining study</li>
+                <li>Does not cover living expenses, housing, or food</li>
+              </ul>
+            </div>
           </div>
-          <div class="screen-nav" role="toolbar" aria-label="screens">
-            <button class="tag" type="button" data-screen="login" aria-pressed="true">login</button>
-            <button class="tag" type="button" data-screen="arena" aria-pressed="false">arena</button>
-            <button class="tag" type="button" data-screen="forecast" aria-pressed="false">forecast</button>
-            <button class="tag" type="button" data-screen="market" aria-pressed="false">market</button>
-            <button class="tag" type="button" data-screen="bounties" aria-pressed="false">bounties</button>
-            <button class="tag" type="button" data-screen="duels" aria-pressed="false">duels</button>
-            <button class="tag" type="button" data-screen="leaderboard" aria-pressed="false">board</button>
-            <button class="tag" type="button" data-screen="ai" aria-pressed="false">ai</button>
+        </section>
+
+        <!-- ELIGIBILITY -->
+        <section class="panel view">
+          <span class="section-label">Who Can Enter</span>
+          <div class="rule">
+            <ul>
+              <li>Enrolled at a Swiss university or Fachhochschule. ETH, EPFL, UZH, UNIBE, ZHAW, FHNW, BFH, OST, SUPSI, HSLU, others.</li>
+              <li>You need a university email. Not Gmail. Not Hotmail. Your institutional address. You know where to find it.</li>
+              <li>Solo. No team. Just you.</li>
+            </ul>
           </div>
-          <div class="screen" id="screen"></div>
-          <div class="receipts" id="receipts">
-            <span class="muted">Select a screen above to preview the SSH TUI interface</span>
+          <div class="callout">
+            <div class="pill"><b>Format:</b> individual</div>
+            <div class="pill"><b>Location:</b> online, SSH terminal</div>
+            <div class="pill"><b>Language:</b> English</div>
+            <div class="pill"><b>Eligibility:</b> Swiss universities and Fachhochschulen</div>
           </div>
-        </aside>
+        </section>
+
+        <!-- REGISTER -->
+        <section class="panel view">
+          <span class="section-label">Stay in the Loop</span>
+          <div class="waitlist" id="waitlistSection">
+            <div class="waitlist-header">
+              <h3>Next round is coming. Be ready.</h3>
+              <div class="waitlist-count"><b id="waitlistCount">0</b> students in</div>
+            </div>
+            <form class="waitlist-form" id="waitlistForm">
+              <input type="email" id="waitlistEmail" placeholder="name@students.uzh.ch" required />
+              <button type="submit" id="waitlistBtn">Notify me when next round opens</button>
+            </form>
+            <div class="waitlist-success" id="waitlistSuccess">
+              You are in. We will reach you when the next round opens. Go practice.
+            </div>
+            <div class="waitlist-error" id="waitlistError"></div>
+          </div>
+          <p class="muted2" style="margin-top: 14px; font-size: 11px;">
+            University email only. We will know if it is not.
+          </p>
+        </section>
+
       </main>
 
       <footer class="bottombar">
-        <div class="bottombar-inner" style="justify-content: center;">
-          <div class="muted" style="font-size: 12px;">© 2026 LuckHack • SSH-Only Statistics Tournament</div>
+        <div class="bottombar-inner">
+          <div class="muted" style="font-size: 12px;">2026 LuckHack &nbsp;&bull;&nbsp; Scholarship Challenge for Swiss Students &nbsp;&bull;&nbsp; luckhack.ch</div>
         </div>
       </footer>
     </div>
 
-    <template id="screen-login">
-      <pre>
-<span class="muted">$</span> ssh play@arena.luckhack.example
-LuckHack Arena • epoch 0/6 • phase=<span class="warn">CHECK-IN</span> • tie_breakers=forecast_score,cost,mt_remaining
-
-bind identity:
-  1) paste ssh public key
-  2) (optional) sign nonce with team wallet
-
-<span class="ok">ok</span> key=ed25519 fingerprint=SHA256:7f…c2a1
-<span class="ok">ok</span> team_id=BayesBandits identity=wallet_bound
-
-[TUI opens…]</pre>
-    </template>
-
-	    <template id="screen-arena">
-	      <pre>
-┌──────────────────────┬─────────────────────────────────────────┬──────────────────────────┐
-│ VIEWS                │ arena (OPEN_ARENA)                       │ receipts / audit tail     │
-│ o overview           │ epoch=3/6  phase=<span class="warn">FORECAST</span>  t=12:18  payout~<span class="warn">$7,000</span> │ <span class="ok">ok</span> id=cmd_4f12…         │
-│ p phases             │                                         │ hash=8c2e…                │
-│ j join via ssh        │ protocols (pool, share, EV ± sd, cost)   │ <span class="muted">tip:</span> run <span class="accent2">forecast submit</span> │
-│ t tokens & games     │  DriftSwap  pool=12k  share=2.8%  +180±95 │                           │
-│ r prizes & scoring   │  VaultLend  pool=18k  share=3.6%  +240±70 │ last: +140 points         │
-│ s sponsors           │  HopGate    pool=9k   share=1.1%  +90±120 │                           │
-│ ? faq                │  MintPark   pool=11k  share=2.0%  +140±80 │                           │
-├──────────────────────┴─────────────────────────────────────────┴──────────────────────────┤
-│ : <span class="muted">forecast submit --protocol VaultLend --ev 240 --sd 70</span>                                  [Enter] │
-└────────────────────────────────────────────────────────────────────────────────────────────┘</pre>
-	    </template>
-
-    <template id="screen-forecast">
-      <pre>
-FORECAST CHECKPOINT (mandatory)
-You submit uncertainty on purpose. Calibration is rewarded.
-
-protocol        ev     sd     status
-------------  -----  -----   ----------
-DriftSwap       180    95    <span class="warn">missing</span>
-VaultLend       240    70    <span class="warn">missing</span>
-
-: forecast submit --protocol DriftSwap --ev 180 --sd 95
-<span class="ok">ok</span> id=cmd_4f12…  receipt_hash=8c2e…</pre>
-    </template>
-
-    <template id="screen-market">
-      <pre>
-MARKET (MT-only) • sealed-bid, uniform-price • per-team caps
-
-item              supply   cap        indicative   your_bid
-----------------  ------   ---------  ----------   --------
-OracleQuerySlot      10    1/team      ~18 MT       —
-HighSignalHint       20    2/team      ~7 MT        —
-
-: market bid --item OracleQuerySlot --bid 18
-<span class="ok">ok</span> id=cmd_0ab1…  bid=18 MT  (final price clears after window)</pre>
-    </template>
-
-    <template id="screen-bounties">
-      <pre>
-BOUNTIES (auto-scored) • fixed pools per epoch • no manual review
-
-bounty                               payout     your_status
-----------------------------------  --------   -----------
-Calibration(epoch=3)                 250 MT     rank=#4
-Discovery(HopGate_snapshot_bucket)   200 MT     open
-Efficiency(Δscore/Δcost)             150 MT     rank=#2
-
-<span class="muted">server:</span> payouts happen automatically at settlement.</pre>
-    </template>
-
-    <template id="screen-duels">
-      <pre>
-DUELS (matchmade) • entry MT burned • rewards from fixed pool
-
-queue          entry     pool          your_status
------------   -------   -----------   ------------
-StandardDuel   10 MT    300 MT/epoch   not queued
-
-: duels queue --entry 10
-<span class="ok">ok</span> id=cmd_19c2…  status=queued (matchmaking)</pre>
-    </template>
-
-	    <template id="screen-leaderboard">
-	      <pre>
-LEADERBOARD • tie_breakers: ForecastScore → Cost → MT remaining
-
-#   team           combined   forecast   cost     mt     payout_if_end
---  ------------   -------   --------   ------   ---    -------------
-1   BayesBandits     5320      +340     0.021     88     $15,000
-2   QuantGarden      5118      +268     0.019    142     $10,000
-3   you(0x7f…c2a1)   4982      +222     0.018    120     $7,000</pre>
-	    </template>
-
-    <template id="screen-ai">
-      <pre>
-AI ASSIST (optional) • suggest → review → approve
-
-: ai suggest "be conservative on forecasts and focus on retention"
-plan id=plan_91c0 (3 commands)
-  1) forecast submit --protocol DriftSwap --ev 170 --sd 110
-  2) forecast submit --protocol VaultLend --ev 230 --sd 90
-  3) market bid --item OracleQuerySlot --bid 18
-
-: ai approve plan_91c0
-<span class="ok">ok</span> executed=3 receipts_written=3</pre>
-    </template>
-
-    <template id="screen-settle">
-      <pre>
-SETTLEMENT (writes locked) • deterministic replay • data release
-
-epoch 3 report:
-  points=+140  cost=0.001  forecast_score=+48
-  calibration: slightly underconfident (sd too high)
-  twist_window: opens at epoch 4
-
-<span class="ok">ok</span> leaderboard updated • logs export available</pre>
-    </template>
-
-    <template id="screen-commands">
-      <pre>
-MINIMUM COMMAND SURFACE (server-validated)
-
-arena.status
-forecast submit --protocol X --ev 180 --sd 95
-market list
-market bid --item OracleQuerySlot --bid 18
-bounties list
-duels queue --entry 10
-leaderboard show
-logs tail
-logs export --format json</pre>
-    </template>
-
     <script>
-      const navButtons = Array.from(document.querySelectorAll(".nav button[data-view]"));
-      const panes = Array.from(document.querySelectorAll(".viewpane[data-view]"));
-      const screenWrap = document.getElementById("screen");
-      const screenButtons = Array.from(document.querySelectorAll("[data-screen]"));
-      const screenTags = Array.from(document.querySelectorAll(".tag[data-screen]"));
-      const receipts = document.getElementById("receipts");
-
-      const screenTemplates = new Map(
-        Array.from(document.querySelectorAll("template[id^='screen-']")).map((t) => [t.id.replace("screen-", ""), t])
-      );
-
-      function setReceipt(text, tone) {
-        const safe = text.replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-        const cls = tone === "ok" ? "ok" : tone === "warn" ? "warn" : tone === "bad" ? "bad" : "muted";
-        receipts.innerHTML = `receipt: <span class="${cls}">${safe}</span>`;
-      }
-
-      function setView(view) {
-        for (const btn of navButtons) {
-          btn.setAttribute("aria-current", btn.dataset.view === view ? "page" : "false");
-        }
-        for (const p of panes) {
-          p.style.display = p.dataset.view === view ? "block" : "none";
-        }
-        setReceipt(`open ${view}`, "ok");
-      }
-
-      function setScreen(name) {
-        const tpl = screenTemplates.get(name);
-        if (!tpl) {
-          setReceipt(`unknown screen: ${name}`, "warn");
-          return;
-        }
-        screenWrap.innerHTML = tpl.innerHTML;
-        for (const tag of screenTags) tag.setAttribute("aria-pressed", tag.dataset.screen === name ? "true" : "false");
-        setReceipt(`Viewing: ${name}`, "ok");
-      }
-
       function copyText(text) {
         if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
         const tmp = document.createElement("textarea");
@@ -1184,29 +705,25 @@ logs export --format json</pre>
         document.body.appendChild(tmp);
         tmp.focus();
         tmp.select();
-        try {
-          document.execCommand("copy");
-        } finally {
-          document.body.removeChild(tmp);
-        }
+        try { document.execCommand("copy"); } finally { document.body.removeChild(tmp); }
         return Promise.resolve();
       }
 
       function copySsh() {
-        const ssh = document.getElementById("sshCmd")?.textContent?.trim() || "ssh play@arena.luckhack.example";
-        copyText(ssh)
-          .then(() => setReceipt("copied ssh command", "ok"))
-          .catch(() => setReceipt("copy failed (select manually)", "warn"));
+        const ssh = document.getElementById("sshCmd")?.textContent?.trim() || "ssh play@demo.luckhack.ch";
+        copyText(ssh + " -p 2222")
+          .then(() => {
+            [document.getElementById("copySshBtn"), document.getElementById("copySshBtn2")].forEach(btn => {
+              if (btn) { btn.textContent = "Copied!"; setTimeout(() => { btn.textContent = "Copy SSH command"; }, 2000); }
+            });
+          })
+          .catch(() => {});
       }
 
-      navButtons.forEach((btn) => btn.addEventListener("click", () => setView(btn.dataset.view)));
-      screenButtons.forEach((btn) => btn.addEventListener("click", () => setScreen(btn.dataset.screen)));
       document.getElementById("copySshBtn")?.addEventListener("click", copySsh);
+      document.getElementById("copySshBtn2")?.addEventListener("click", copySsh);
 
-      // Default render
-      setScreen("login");
-
-      // Waitlist functionality
+      // Waitlist
       const waitlistForm = document.getElementById("waitlistForm");
       const waitlistEmail = document.getElementById("waitlistEmail");
       const waitlistBtn = document.getElementById("waitlistBtn");
@@ -1214,7 +731,6 @@ logs export --format json</pre>
       const waitlistError = document.getElementById("waitlistError");
       const waitlistCount = document.getElementById("waitlistCount");
 
-      // Fetch current waitlist count on load
       async function fetchWaitlistCount() {
         try {
           const res = await fetch("/api/waitlist/count");
@@ -1222,9 +738,7 @@ logs export --format json</pre>
             const data = await res.json();
             waitlistCount.textContent = data.count || 0;
           }
-        } catch (e) {
-          // Silently fail, show 0
-        }
+        } catch (e) {}
       }
       fetchWaitlistCount();
 
@@ -1234,7 +748,7 @@ logs export --format json</pre>
         if (!email) return;
 
         waitlistBtn.disabled = true;
-        waitlistBtn.textContent = "Joining...";
+        waitlistBtn.textContent = "Submitting...";
         waitlistError.style.display = "none";
 
         try {
@@ -1247,27 +761,23 @@ logs export --format json</pre>
           if (res.ok) {
             waitlistForm.style.display = "none";
             waitlistSuccess.style.display = "block";
-            // Update count
             const countRes = await fetch("/api/waitlist/count");
             if (countRes.ok) {
               const data = await countRes.json();
               waitlistCount.textContent = data.count || 0;
             }
-            setReceipt("waitlist joined successfully", "ok");
           } else {
             const data = await res.json().catch(() => ({}));
             waitlistError.textContent = data.error || "Something went wrong. Try again.";
             waitlistError.style.display = "block";
             waitlistBtn.disabled = false;
-            waitlistBtn.textContent = "Join Waitlist";
-            setReceipt("waitlist error: " + (data.error || "unknown"), "bad");
+            waitlistBtn.textContent = "Notify me";
           }
         } catch (err) {
           waitlistError.textContent = "Network error. Please try again.";
           waitlistError.style.display = "block";
           waitlistBtn.disabled = false;
-          waitlistBtn.textContent = "Join Waitlist";
-          setReceipt("waitlist network error", "bad");
+          waitlistBtn.textContent = "Notify me";
         }
       });
     </script>

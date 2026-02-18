@@ -28,10 +28,10 @@ export default function LandingPage({ css, body, script }: LandingProps) {
   return (
     <>
       <Head>
-        <title>LuckHack — SSH-Only Statistics Hackathon for Reward Distributions</title>
+        <title>LuckHack — Scholarship Challenge for Swiss Students</title>
         <meta
           name="description"
-          content="LuckHack is a 24h, SSH-only, auto-scored statistics tournament for reward distributions (including token airdrops). Forecast, act, and settle in a sandbox arena — with in-game auctions, bounties, and duels."
+          content="Crack the riddle. SSH into the arena. Win CHF 1500/semester for tuition, exams, and books. A stats challenge for Swiss university students."
         />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <style dangerouslySetInnerHTML={{ __html: css }} />
