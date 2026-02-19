@@ -1,18 +1,18 @@
 luckhack.ch {
 	reverse_proxy landing:3000
-	header {
-		X-Hint "ffu yhpxunpx.pu"
-		X-Clue "ROT-13. Alfred Escher knew the way through the mountain."
+		header {
+			X-Hint "ffu yhpxunpx.pu"
+			X-Clue "ROT-13. Shift letters by 13."
+		}
 	}
-}
 
 demo.luckhack.ch {
 	reverse_proxy landing:3000
-	header {
-		X-Hint "ffu yhpxunpx.pu"
-		X-Clue "ROT-13. Alfred Escher knew the way through the mountain."
+		header {
+			X-Hint "ffu yhpxunpx.pu"
+			X-Clue "ROT-13. Shift letters by 13."
+		}
 	}
-}
 
 tui.demo.luckhack.ch {
 	reverse_proxy tui:80

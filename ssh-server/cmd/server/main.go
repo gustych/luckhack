@@ -207,7 +207,7 @@ func main() {
 			log.Warn("Could not seed demo user via registry", "error", err)
 		}
 	}
-	
+
 	// Direct DB patch if using Postgres to ensure "play" user has correct token
 	if pgStore != nil {
 		if store, ok := pgStore.(*storage.PgStore); ok {
@@ -223,17 +223,6 @@ func main() {
 				log.Info("Seeded/Updated demo user 'play' in DB")
 			}
 
-			// Seed alfred.escher user
-			_, err = store.Exec(context.Background(), `
-			INSERT INTO teams (id, name, email, login_token, status)
-			VALUES ('alfred.escher', 'Alfred Escher', 'alfred@luckhack.ch', '', 'active')
-			ON CONFLICT (id) DO UPDATE SET status = 'active';
-		`)
-			if err != nil {
-				log.Error("Failed to seed alfred.escher in DB", "error", err)
-			} else {
-				log.Info("Seeded/Updated user 'alfred.escher' in DB")
-			}
 		}
 	}
 
@@ -557,8 +546,8 @@ type model struct {
 	sessionToken     string
 	sessionID        string
 	needsUsername    bool
-	usernameInput   textinput.Model
-	usernameError   string
+	usernameInput    textinput.Model
+	usernameError    string
 	showWelcome      bool
 	currentView      view
 	quitting         bool
@@ -895,7 +884,7 @@ func initialModel(width, height int, renderer *lipgloss.Renderer, user, teamID, 
 		sessionToken:     sessionToken,
 		sessionID:        sessionID,
 		needsUsername:    needsUsername,
-		usernameInput:   ui,
+		usernameInput:    ui,
 		showWelcome:      !needsUsername,
 		currentView:      viewArena,
 		epoch:            epochNum,

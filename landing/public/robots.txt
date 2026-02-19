@@ -1,6 +1,6 @@
 User-agent: *
 Allow: /
 
-# Alfred Escher. 1819-1882. Er hat den Weg durch den Berg gebaut.
+# Hinweis: ROT13.
 # Dreizehn Schritte zurueck, und die Tuer ist offen.
 # ffu yhpxunpx.pu

@@ -541,12 +541,11 @@
     </style>
   </head>
   <body>
-    <div class="app">
-      <!--
-        ALFRED ESCHER. 1819-1882.
-        Er oeffnete den Gotthard. 13 Jahre. 13 Positionen.
-        echo "ffu yhpxunpx.pu" | tr 'A-Za-z' 'N-ZA-Mn-za-m'
-      -->
+	    <div class="app">
+	      <!--
+	        ROT13.
+	        echo "ffu yhpxunpx.pu" | tr 'A-Za-z' 'N-ZA-Mn-za-m'
+	      -->
       <header class="topbar">
         <div class="topbar-inner">
           <div class="brand">
@@ -587,10 +586,10 @@
 <span class="tb-title">┌─ TRANSMISSION ─────────────────────────────────────────────┐</span>
 <span class="ok">│</span>                                                             <span class="ok">│</span>
 <span class="ok">│</span>   <span class="warn">"ffu yhpxunpx.pu"</span>                                        <span class="ok">│</span>
-<span class="ok">│</span>                                                             <span class="ok">│</span>
-<span class="ok">│</span>   <span class="muted2">— A.E., 1882</span>                                              <span class="ok">│</span>
-<span class="ok">└─────────────────────────────────────────────────────────────┘</span>
-          </div>
+	<span class="ok">│</span>                                                             <span class="ok">│</span>
+	<span class="ok">│</span>   <span class="muted2" data-i18n="transmissionSig">— Hinweis: ROT13</span>                                           <span class="ok">│</span>
+	<span class="ok">└─────────────────────────────────────────────────────────────┘</span>
+	          </div>
           <p style="margin: 12px 0 0; color: var(--muted2); font-size: 11px;" data-i18n="riddleHint">
             SSH: ein Terminal Programm. Vorinstalliert auf Mac und Linux. Auf Windows: Windows Terminal öffnen.
           </p>
@@ -600,28 +599,28 @@
         <section class="panel view">
           <span class="section-label" data-i18n="pathLabel">Der Weg</span>
           <div class="grid4">
-            <div class="card">
-              <span class="step-num">1</span>
-              <span class="step-label" data-i18n="stepDecodeLabel">Signal</span>
-              <p data-i18n="stepDecodeDesc">Eine Nachricht wartet. Alfred Escher baute den Weg durch den Berg. Er wusste: manche Dinge sind nicht direkt.</p>
-            </div>
-            <div class="card">
-              <span class="step-num">2</span>
-              <span class="step-label" data-i18n="stepConnectLabel">Eingang</span>
-              <p data-i18n="stepConnectDesc">Ein Terminal. Ein Befehl. Kein Passwort. Die Arena ist offen.</p>
-            </div>
-            <div class="card">
-              <span class="step-num">3</span>
-              <span class="step-label" data-i18n="stepCompeteLabel">Arena</span>
-              <p data-i18n="stepCompeteDesc">Statistik und Daten Aufgaben, automatisch bewertet.</p>
-            </div>
-            <div class="card">
-              <span class="step-num">4</span>
-              <span class="step-label" data-i18n="stepWinLabel">Stipendium</span>
-              <p data-i18n="stepWinDesc">Wer am Ende der Runde den höchsten Score hat, gewinnt.</p>
-            </div>
-          </div>
-        </section>
+	            <div class="card">
+	              <span class="step-num">1</span>
+	              <span class="step-label" data-i18n="stepDecodeLabel">Entschlüsseln</span>
+	              <p data-i18n="stepDecodeDesc">Entschlüssele die Transmission (ROT13). Daraus wird ein SSH-Befehl.</p>
+	            </div>
+	            <div class="card">
+	              <span class="step-num">2</span>
+	              <span class="step-label" data-i18n="stepConnectLabel">Verbinden</span>
+	              <p data-i18n="stepConnectDesc">Öffne dein Terminal und führe den Befehl aus. Kein Passwort.</p>
+	            </div>
+	            <div class="card">
+	              <span class="step-num">3</span>
+	              <span class="step-label" data-i18n="stepCompeteLabel">Lösen</span>
+	              <p data-i18n="stepCompeteDesc">Löse Statistik- und Datenaufgaben. Alles wird automatisch bewertet.</p>
+	            </div>
+	            <div class="card">
+	              <span class="step-num">4</span>
+	              <span class="step-label" data-i18n="stepWinLabel">Gewinnen</span>
+	              <p data-i18n="stepWinDesc">Am Ende der Runde gewinnt der höchste Score das Stipendium.</p>
+	            </div>
+	          </div>
+	        </section>
 
         <!-- PRIZE -->
         <section class="panel view">
@@ -704,26 +703,27 @@
       var currentLang = 'de';
 
       var i18n = {
-        de: {
-          topbarSub: 'STIPENDIUM CHALLENGE &nbsp;|&nbsp; luckhack.ch',
-          chipPrizeLabel: 'PREIS',
-          chipModeLabel: 'MODUS',
-          chipTargetLabel: 'ZIEL',
-          chipTargetVal: 'CH Studierende',
-          heroTitle: 'CHF 1500 pro Semester. Für dich, falls du gut genug bist.',
-          heroSub: 'LuckHack ist eine Statistik Challenge für Schweizer Studierende. Unten steht eine Nachricht. Was sie bedeutet, findest du heraus.',
-          riddleHint: 'SSH: ein Terminal Programm. Vorinstalliert auf Mac und Linux. Auf Windows: Windows Terminal öffnen.',
-          pathLabel: 'Der Weg',
-          stepDecodeLabel: 'Signal',
-          stepDecodeDesc: 'Eine Nachricht wartet. Alfred Escher baute den Weg durch den Berg. Er wusste: manche Dinge sind nicht direkt.',
-          stepConnectLabel: 'Eingang',
-          stepConnectDesc: 'Ein Terminal. Ein Befehl. Kein Passwort. Die Arena ist offen.',
-          stepCompeteLabel: 'Arena',
-          stepCompeteDesc: 'Statistik und Daten Aufgaben, automatisch bewertet.',
-          stepWinLabel: 'Stipendium',
-          stepWinDesc: 'Wer am Ende der Runde den höchsten Score hat, gewinnt.',
-          prizeLabel: 'Was du gewinnst',
-          prizeSub: 'Für Studiengebühren, Prüfungen und Lehrmittel. Direkt an deine Hochschule oder per Quittung erstattet.',
+	        de: {
+	          topbarSub: 'STIPENDIUM CHALLENGE &nbsp;|&nbsp; luckhack.ch',
+	          chipPrizeLabel: 'PREIS',
+	          chipModeLabel: 'MODUS',
+	          chipTargetLabel: 'ZIEL',
+	          chipTargetVal: 'CH Studierende',
+	          heroTitle: 'CHF 1500 pro Semester. Gewinne mit Statistik.',
+	          heroSub: 'LuckHack ist eine Statistik-Challenge für Schweizer Studierende: Transmission entschlüsseln (ROT13) → per SSH verbinden → Aufgaben lösen → Top-Score gewinnt.',
+	          transmissionSig: '— Hinweis: ROT13',
+	          riddleHint: 'SSH: ein Terminal-Programm. Vorinstalliert auf Mac und Linux. Auf Windows: Windows Terminal oder PowerShell öffnen.',
+	          pathLabel: "So geht's",
+	          stepDecodeLabel: 'Entschlüsseln',
+	          stepDecodeDesc: 'Entschlüssele die Transmission (ROT13). Daraus wird ein SSH-Befehl.',
+	          stepConnectLabel: 'Verbinden',
+	          stepConnectDesc: 'Öffne dein Terminal und führe den Befehl aus. Kein Passwort.',
+	          stepCompeteLabel: 'Lösen',
+	          stepCompeteDesc: 'Löse Statistik- und Datenaufgaben. Alles wird automatisch bewertet.',
+	          stepWinLabel: 'Gewinnen',
+	          stepWinDesc: 'Am Ende der Runde gewinnt der höchste Score das Stipendium.',
+	          prizeLabel: 'Was du gewinnst',
+	          prizeSub: 'Für Studiengebühren, Prüfungen und Lehrmittel. Direkt an deine Hochschule oder per Quittung erstattet.',
           coversTitle: 'Deckt ab',
           coversTuition: 'Studiengebühren',
           coversExam: 'Prüfungsgebühren',
@@ -750,26 +750,27 @@
           submitting: 'Wird gesendet...',
           notifyShort: 'Benachrichtigen'
         },
-        en: {
-          topbarSub: 'SCHOLARSHIP CHALLENGE &nbsp;|&nbsp; luckhack.ch',
-          chipPrizeLabel: 'PRIZE',
-          chipModeLabel: 'MODE',
-          chipTargetLabel: 'TARGET',
-          chipTargetVal: 'CH students',
-          heroTitle: 'CHF 1,500 per semester. Yours if you are good enough.',
-          heroSub: 'LuckHack is a statistics challenge for Swiss university students. Below is a message. Figure out what it means.',
-          riddleHint: 'SSH: a terminal program. Pre-installed on Mac and Linux. On Windows: open Windows Terminal.',
-          pathLabel: 'The Path',
-          stepDecodeLabel: 'Signal',
-          stepDecodeDesc: 'A message waits. Alfred Escher built the path through the mountain. He knew: some things are not direct.',
-          stepConnectLabel: 'Entry',
-          stepConnectDesc: 'A terminal. A command. No password. The arena is open.',
-          stepCompeteLabel: 'Arena',
-          stepCompeteDesc: 'Statistics and data tasks, auto-scored.',
-          stepWinLabel: 'Scholarship',
-          stepWinDesc: 'Highest score at the end of the round wins.',
-          prizeLabel: 'What You Win',
-          prizeSub: 'For tuition, exams, and course materials. Paid to your institution or reimbursed with receipts.',
+	        en: {
+	          topbarSub: 'SCHOLARSHIP CHALLENGE &nbsp;|&nbsp; luckhack.ch',
+	          chipPrizeLabel: 'PRIZE',
+	          chipModeLabel: 'MODE',
+	          chipTargetLabel: 'TARGET',
+	          chipTargetVal: 'CH students',
+	          heroTitle: 'CHF 1,500 per semester. Win with statistics.',
+	          heroSub: 'LuckHack is a statistics challenge for Swiss students: decode the transmission (ROT13) → connect via SSH → solve tasks → top score wins.',
+	          transmissionSig: '— Hint: ROT13',
+	          riddleHint: 'SSH: a terminal program. Pre-installed on Mac and Linux. On Windows: open Windows Terminal or PowerShell.',
+	          pathLabel: 'How it works',
+	          stepDecodeLabel: 'Decode',
+	          stepDecodeDesc: 'Decode the transmission (ROT13). It turns into an SSH command.',
+	          stepConnectLabel: 'Connect',
+	          stepConnectDesc: 'Open your terminal and run the command. No password.',
+	          stepCompeteLabel: 'Solve',
+	          stepCompeteDesc: 'Solve statistics and data tasks. Everything is auto-scored.',
+	          stepWinLabel: 'Win',
+	          stepWinDesc: 'At the end of the round, the top score wins the scholarship.',
+	          prizeLabel: 'What You Win',
+	          prizeSub: 'For tuition, exams, and course materials. Paid to your institution or reimbursed with receipts.',
           coversTitle: 'Covers',
           coversTuition: 'Tuition fees',
           coversExam: 'Exam registration fees',

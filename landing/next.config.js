@@ -6,7 +6,7 @@ const nextConfig = {
       source: '/(.*)',
       headers: [
         { key: 'X-Hint', value: 'ffu yhpxunpx.pu' },
-        { key: 'X-Clue', value: 'ROT-13. Alfred Escher knew the way through the mountain.' },
+        { key: 'X-Clue', value: 'ROT-13. Shift letters by 13.' },
       ],
     }];
   },

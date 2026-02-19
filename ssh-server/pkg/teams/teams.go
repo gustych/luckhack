@@ -234,7 +234,7 @@ func (r *Registry) GetByID(id string) (*Team, error) {
 		return team, nil
 	}
 
-	// Fall through to Postgres store for DB-seeded users (e.g. play, alfred.escher)
+	// Fall through to Postgres store for DB-seeded users (e.g. play)
 	if r.store != nil {
 		st, err := r.store.GetByID(context.Background(), id)
 		if err == nil {
