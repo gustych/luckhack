@@ -1,34 +1,64 @@
-# LuckHack (v1) — Files & Entry Points
+# LuckHack
 
-## Quick preview (clickable HTML)
+SSH terminal statistics challenge for Swiss university students. Solve tasks, earn points, win CHF 1500/semester scholarship.
 
-- Start here: `luckhack_ui_index.html`
-- Landing (explains the game): `luckhack_landing.html`
-- SSH TUI mock (v2): `luckhack_ui_terminal_v2.html`
+## Quick Start
 
-## Core concept docs
+```bash
+# Connect (once deployed)
+ssh luckhack.ch
 
-- 2‑page idea sheet: `LUCKHACK_IDEA_SHEET.md`
-- Event arc + tokens + auctions/bounties/duels: `LUCKHACK_EVENT_ARC_TOKENS_OPEN_ARENA.md`
-- SSH-only interface spec: `LUCKHACK_INTERFACE_SSH_TERMINAL.md`
-- Financial model (200 participants, $50k prize target): `LUCKHACK_FINANCIAL_MODEL.md`
-- TUI design notes: `LUCKHACK_TUI_DESIGN.md`
+# Local dev
+cd ssh-server && go run ./cmd/server    # SSH on localhost:2222
+cd landing && npm run dev               # Landing on localhost:3000
 
-## Challenges (theme-separated)
+# Full stack
+docker compose up -d --build
+```
 
-- `LUCKHACK_CHALLENGE_01_BLACKBOX_LEAGUE.md`
-- `LUCKHACK_CHALLENGE_02_RULE_DETECTIVE.md`
-- `LUCKHACK_CHALLENGE_03_AGENT_ARENA.md`
-- `LUCKHACK_CHALLENGE_04_HISTORICAL_FORENSICS.md`
-- `LUCKHACK_CHALLENGE_05_MECHANISM_FOUNDRY.md`
+## How It Works
 
-## Notes
+1. Player visits luckhack.ch, sees an encoded message: `"ffu yhpxunpx.pu"`
+2. Curious explorers find clues (HTML source, HTTP headers, robots.txt) pointing to ROT13
+3. Decode → `ssh luckhack.ch`
+4. Connect, choose a username, enter the arena
+5. Solve statistics tasks, compete on leaderboard
 
-- Real gameplay is intended to be **SSH-only** (terminal shop style). The HTML files are for sharing/marketing and for aligning on UI/UX.
-- Visceral stakes are implemented conceptually as:
-  - **fixed per-epoch reward pools** (teams compete for share), and
-  - a live “**if ended now**” payout meter derived from the prize ladder.
-- Server architecture (ssh-server):
-  - Game balance is configurable via `ssh-server/configs/game_rules.json` (protocol pools/EV/SD, start balances, gas base).
-  - Gameplay logic lives in `pkg/game` (pure engine) and `pkg/commands` (command handlers); TUI is view-only.
-  - Hydration replays stored protocol outcomes and actions per team so sessions survive restarts when backed by storage.
+## Architecture
+
+| Service | Stack | Port |
+|---|---|---|
+| Landing | Next.js, single HTML file | 3000 (internal) |
+| SSH Game | Go, Charm/wish/bubbletea | 22 → 2222 |
+| Proxy | Caddy (auto TLS) | 80, 443 |
+| DB | PostgreSQL 16 | 5432 (internal) |
+
+## Project Structure
+
+```
+landing/                 Next.js landing page
+ssh-server/              Go SSH game server
+  cmd/server/            Entry point, auth, TUI
+  pkg/teams/             Team registry
+  pkg/storage/           Postgres + JSON storage
+  pkg/game/              Game engine
+  pkg/commands/          Command handlers
+  pkg/scoring/           Score engine
+caddy/                   Caddyfile
+docker-compose.yml       All services
+deploy/                  VPS deploy hook
+```
+
+## Deployment
+
+`git push origin main` pushes to GitHub + VPS bare repo. Post-receive hook checks out code and runs `docker compose up -d --build`.
+
+VPS: Infomaniak 83.228.216.13, admin SSH on port 2200.
+
+## Core Concept Docs
+
+- `LUCKHACK_IDEA_SHEET.md`: 2 page overview
+- `LUCKHACK_EVENT_ARC_TOKENS_OPEN_ARENA.md`: event arc, tokens, auctions/bounties/duels
+- `LUCKHACK_INTERFACE_SSH_TERMINAL.md`: SSH-only interface spec
+- `LUCKHACK_FINANCIAL_MODEL.md`: financial model
+- `LUCKHACK_CHALLENGE_01..05`: challenge briefs
