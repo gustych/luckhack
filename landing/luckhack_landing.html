@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>LuckHack — Stipendium Challenge für Schweizer Studierende</title>
+    <title>LuckHack — Statistik Stipendium für Schweizer Studierende</title>
     <meta
       name="description"
-      content="Löse das Rätsel. SSH in die Arena. Gewinne CHF 1500/Semester für Studiengebühren, Prüfungen und Bücher. Eine Statistik Challenge für Schweizer Studierende."
+      content="Löse Statistik Aufgaben in einem SSH Terminal und gewinne CHF 1500 pro Semester für dein Studium. Für Studierende an Schweizer Universitäten und Fachhochschulen."
     />
     <style>
       :root {
@@ -570,10 +570,9 @@
 | |  | | | | |    | ' / | |_| | / _ \| |__| ' /
 | |__| |_| | |____| . \ |  _  |/ ___ \  __| . \
 |_____\___/ \_____|_|\_\|_| |_/_/   \_\___|_|\_\</pre>
-          <div class="hero-title" data-i18n="heroTitle">Du wirst es herausfinden.</div>
+          <div class="hero-title" data-i18n="heroTitle">CHF 1500 pro Semester. Für dich, falls du gut genug bist.</div>
           <div class="hero-sub" data-i18n-html="heroSub">
-            Unten ist ein Rätsel. Löse es. Komm rein. Übertriff alle anderen.<br>
-            CHF 1500 pro Semester: wer am besten abschneidet, gewinnt. Das könntest du sein.
+            LuckHack ist eine Statistik Challenge für Schweizer Studierende. Löse Aufgaben in einem SSH Terminal, sammle Punkte, gewinne ein Stipendium.<br>Unten steht ein verschlüsselter Befehl. Entschlüssle ihn, verbinde dich, leg los.
           </div>
           <div class="actions">
             <button class="action primary" type="button" id="copySshBtn" data-i18n="copySshLabel">SSH Befehl kopieren</button>
@@ -582,7 +581,7 @@
 
         <!-- RIDDLE -->
         <section class="panel view">
-          <span class="section-label" data-i18n="riddleLabel">Deine erste Aufgabe</span>
+          <span class="section-label" data-i18n="riddleLabel">Erste Hürde</span>
           <div class="terminal-block">
 <span class="tb-title">┌─ MISSION BRIEF ───────────────────────────────────────────┐</span>
 <span class="ok">│</span> The arena is live. Credentials are encoded below.          <span class="ok">│</span>
@@ -599,7 +598,7 @@
             <button class="action primary" type="button" id="copySshBtn2" data-i18n="copySshLabel">SSH Befehl kopieren</button>
           </div>
           <p style="margin: 12px 0 0; color: var(--muted2); font-size: 11px;" data-i18n="riddleHint">
-            Nicht sicher, was SSH ist? Öffne ein Terminal, tippe den Befehl ein. Du wirst es herausfinden.
+            SSH ist ein Terminal-Programm. Auf Mac und Linux bereits installiert. Auf Windows: Windows Terminal öffnen. Befehl eintippen, Enter drücken.
           </p>
         </section>
 
@@ -610,22 +609,22 @@
             <div class="card">
               <span class="step-num">1</span>
               <span class="step-label" data-i18n="stepDecodeLabel">Entschlüsseln</span>
-              <p data-i18n="stepDecodeDesc">Oben steht ein Chiffre. Du weisst, was zu tun ist.</p>
+              <p data-i18n="stepDecodeDesc">Der Befehl oben ist mit ROT13 verschlüsselt. Einfache Buchstabenverschiebung. Tipp: der Hint im Kasten zeigt dir wie.</p>
             </div>
             <div class="card">
               <span class="step-num">2</span>
               <span class="step-label" data-i18n="stepConnectLabel">Verbinden</span>
-              <p data-i18n="stepConnectDesc">SSH. Falls du nicht weisst, was das ist, lernst du es. Dauert zehn Minuten.</p>
+              <p data-i18n="stepConnectDesc">Öffne ein Terminal und tippe den entschlüsselten Befehl ein. Kein Passwort nötig.</p>
             </div>
             <div class="card">
               <span class="step-num">3</span>
-              <span class="step-label" data-i18n="stepCompeteLabel">Antreten</span>
-              <p data-i18n="stepCompeteDesc">Statistik und Daten Challenges, automatisch bewertet. Keine Jury. Keine Subjektivität. Deine Resultate zählen.</p>
+              <span class="step-label" data-i18n="stepCompeteLabel">Lösen</span>
+              <p data-i18n="stepCompeteDesc">Statistik und Daten Aufgaben, automatisch bewertet. Kein Ermessensspielraum, nur deine Ergebnisse.</p>
             </div>
             <div class="card">
               <span class="step-num">4</span>
               <span class="step-label" data-i18n="stepWinLabel">Gewinnen</span>
-              <p data-i18n="stepWinDesc">Der höchste Score am Ende jeder Runde gewinnt. So einfach. Und so schwer.</p>
+              <p data-i18n="stepWinDesc">Wer am Ende der Runde den höchsten Score hat, gewinnt das Stipendium.</p>
             </div>
           </div>
         </section>
@@ -635,7 +634,7 @@
           <span class="section-label" data-i18n="prizeLabel">Was du gewinnst</span>
           <span class="prize-amount">CHF 1500 / Semester</span>
           <p style="margin: 0 0 14px; color: var(--muted); font-size: 13px;" data-i18n="prizeSub">
-            Echtes Geld. Echtes Semester. Deins, wenn du es verdienst.
+            Für Studiengebühren, Prüfungen und Lehrmittel. Direkt an deine Hochschule oder per Quittung erstattet.
           </p>
           <div class="grid2">
             <div class="card">
@@ -663,8 +662,8 @@
           <div class="rule">
             <ul>
               <li data-i18n="eligUni">Eingeschrieben an einer Schweizer Universität oder Fachhochschule. ETH, EPFL, UZH, UNIBE, ZHAW, FHNW, BFH, OST, SUPSI, HSLU, und weitere.</li>
-              <li data-i18n="eligEmail">Du brauchst eine Uni E-Mail. Nicht Gmail. Nicht Hotmail. Deine institutionelle Adresse. Du weisst, wo du sie findest.</li>
-              <li data-i18n="eligSolo">Solo. Kein Team. Nur du.</li>
+              <li data-i18n="eligEmail">Du brauchst deine Uni E-Mail Adresse (z.B. name@students.uzh.ch). Damit verifizieren wir, dass du eingeschrieben bist.</li>
+              <li data-i18n="eligSolo">Einzelteilnahme. Keine Teams.</li>
             </ul>
           </div>
           <div class="callout">
@@ -680,7 +679,7 @@
           <span class="section-label" data-i18n="loopLabel">Bleib dran</span>
           <div class="waitlist" id="waitlistSection">
             <div class="waitlist-header">
-              <h3 data-i18n="waitlistHeaderText">Die nächste Runde kommt. Sei bereit.</h3>
+              <h3 data-i18n="waitlistHeaderText">Nächste Runde in Planung</h3>
               <div class="waitlist-count"><b id="waitlistCount">0</b> <span data-i18n="waitlistCountSuffix">Studierende dabei</span></div>
             </div>
             <form class="waitlist-form" id="waitlistForm">
@@ -688,12 +687,12 @@
               <button type="submit" id="waitlistBtn" data-i18n="waitlistBtnLabel">Benachrichtige mich</button>
             </form>
             <div class="waitlist-success" id="waitlistSuccess" data-i18n="waitlistSuccessText">
-              Du bist dabei. Wir melden uns, wenn die nächste Runde startet. Geh üben.
+              Eingetragen. Wir schreiben dir, sobald die nächste Runde startet.
             </div>
             <div class="waitlist-error" id="waitlistError"></div>
           </div>
           <p class="muted2" style="margin-top: 14px; font-size: 11px;" data-i18n="waitlistNote">
-            Nur Uni E-Mail. Wir merken es, wenn es keine ist.
+            Bitte verwende deine Uni E-Mail Adresse.
           </p>
         </section>
 
@@ -717,23 +716,23 @@
           chipModeLabel: 'MODUS',
           chipTargetLabel: 'ZIEL',
           chipTargetVal: 'CH Studierende',
-          heroTitle: 'Du wirst es herausfinden.',
-          heroSub: 'Unten ist ein Rätsel. Löse es. Komm rein. Übertriff alle anderen.<br>CHF 1500 pro Semester: wer am besten abschneidet, gewinnt. Das könntest du sein.',
+          heroTitle: 'CHF 1500 pro Semester. Für dich, falls du gut genug bist.',
+          heroSub: 'LuckHack ist eine Statistik Challenge für Schweizer Studierende. Löse Aufgaben in einem SSH Terminal, sammle Punkte, gewinne ein Stipendium.<br>Unten steht ein verschlüsselter Befehl. Entschlüssle ihn, verbinde dich, leg los.',
           copySshLabel: 'SSH Befehl kopieren',
           copied: 'Kopiert!',
-          riddleLabel: 'Deine erste Aufgabe',
-          riddleHint: 'Nicht sicher, was SSH ist? Öffne ein Terminal, tippe den Befehl ein. Du wirst es herausfinden.',
+          riddleLabel: 'Erste Hürde',
+          riddleHint: 'SSH ist ein Terminal-Programm. Auf Mac und Linux bereits installiert. Auf Windows: Windows Terminal öffnen. Befehl eintippen, Enter drücken.',
           pathLabel: 'Der Weg',
           stepDecodeLabel: 'Entschlüsseln',
-          stepDecodeDesc: 'Oben steht ein Chiffre. Du weisst, was zu tun ist.',
+          stepDecodeDesc: 'Der Befehl oben ist mit ROT13 verschlüsselt. Einfache Buchstabenverschiebung. Tipp: der Hint im Kasten zeigt dir wie.',
           stepConnectLabel: 'Verbinden',
-          stepConnectDesc: 'SSH. Falls du nicht weisst, was das ist, lernst du es. Dauert zehn Minuten.',
-          stepCompeteLabel: 'Antreten',
-          stepCompeteDesc: 'Statistik und Daten Challenges, automatisch bewertet. Keine Jury. Keine Subjektivität. Deine Resultate zählen.',
+          stepConnectDesc: 'Öffne ein Terminal und tippe den entschlüsselten Befehl ein. Kein Passwort nötig.',
+          stepCompeteLabel: 'Lösen',
+          stepCompeteDesc: 'Statistik und Daten Aufgaben, automatisch bewertet. Kein Ermessensspielraum, nur deine Ergebnisse.',
           stepWinLabel: 'Gewinnen',
-          stepWinDesc: 'Der höchste Score am Ende jeder Runde gewinnt. So einfach. Und so schwer.',
+          stepWinDesc: 'Wer am Ende der Runde den höchsten Score hat, gewinnt das Stipendium.',
           prizeLabel: 'Was du gewinnst',
-          prizeSub: 'Echtes Geld. Echtes Semester. Deins, wenn du es verdienst.',
+          prizeSub: 'Für Studiengebühren, Prüfungen und Lehrmittel. Direkt an deine Hochschule oder per Quittung erstattet.',
           coversTitle: 'Deckt ab',
           coversTuition: 'Studiengebühren',
           coversExam: 'Prüfungsgebühren',
@@ -744,18 +743,18 @@
           howNot: 'Deckt keine Lebenshaltungskosten, Wohnung oder Verpflegung',
           eligLabel: 'Wer kann teilnehmen',
           eligUni: 'Eingeschrieben an einer Schweizer Universität oder Fachhochschule. ETH, EPFL, UZH, UNIBE, ZHAW, FHNW, BFH, OST, SUPSI, HSLU, und weitere.',
-          eligEmail: 'Du brauchst eine Uni E-Mail. Nicht Gmail. Nicht Hotmail. Deine institutionelle Adresse. Du weisst, wo du sie findest.',
-          eligSolo: 'Solo. Kein Team. Nur du.',
+          eligEmail: 'Du brauchst deine Uni E-Mail Adresse (z.B. name@students.uzh.ch). Damit verifizieren wir, dass du eingeschrieben bist.',
+          eligSolo: 'Einzelteilnahme. Keine Teams.',
           pillFormat: '<b>Format:</b> individuell',
           pillLocation: '<b>Ort:</b> online, SSH Terminal',
           pillLang: '<b>Sprache:</b> Englisch',
           pillElig: '<b>Berechtigung:</b> Schweizer Universitäten und Fachhochschulen',
           loopLabel: 'Bleib dran',
-          waitlistHeaderText: 'Die nächste Runde kommt. Sei bereit.',
+          waitlistHeaderText: 'Nächste Runde in Planung',
           waitlistCountSuffix: 'Studierende dabei',
           waitlistBtnLabel: 'Benachrichtige mich',
-          waitlistSuccessText: 'Du bist dabei. Wir melden uns, wenn die nächste Runde startet. Geh üben.',
-          waitlistNote: 'Nur Uni E-Mail. Wir merken es, wenn es keine ist.',
+          waitlistSuccessText: 'Eingetragen. Wir schreiben dir, sobald die nächste Runde startet.',
+          waitlistNote: 'Bitte verwende deine Uni E-Mail Adresse.',
           footerText: '2026 LuckHack &nbsp;&bull;&nbsp; Stipendium Challenge für Schweizer Studierende &nbsp;&bull;&nbsp; luckhack.ch',
           submitting: 'Wird gesendet...',
           notifyShort: 'Benachrichtigen'
@@ -766,23 +765,23 @@
           chipModeLabel: 'MODE',
           chipTargetLabel: 'TARGET',
           chipTargetVal: 'CH students',
-          heroTitle: 'You will figure it out.',
-          heroSub: 'There is a riddle below. Solve it. Get in. Outperform everyone else.<br>CHF 1500 per semester goes to whoever does this best. That could be you.',
+          heroTitle: 'CHF 1,500 per semester. Yours if you are good enough.',
+          heroSub: 'LuckHack is a statistics challenge for Swiss university students. Solve tasks in an SSH terminal, earn points, win a scholarship.<br>Below is an encrypted command. Decode it, connect, start playing.',
           copySshLabel: 'Copy SSH command',
           copied: 'Copied!',
-          riddleLabel: 'Your First Challenge',
-          riddleHint: 'Not sure what SSH is? Open a terminal, type the command. You will figure it out.',
+          riddleLabel: 'First Hurdle',
+          riddleHint: 'SSH is a terminal program. Pre-installed on Mac and Linux. On Windows: open Windows Terminal. Type the command, press Enter.',
           pathLabel: 'The Path',
           stepDecodeLabel: 'Decode',
-          stepDecodeDesc: 'There is a cipher above. You know what to do.',
+          stepDecodeDesc: 'The command above is encrypted with ROT13. Simple letter shift. Tip: the hint in the box shows you how.',
           stepConnectLabel: 'Connect',
-          stepConnectDesc: 'SSH. If you do not know what that is, you will. It takes ten minutes to learn. Go learn it.',
-          stepCompeteLabel: 'Compete',
-          stepCompeteDesc: 'Stats and data challenges, auto-scored. No judges. No subjectivity. Your results speak.',
+          stepConnectDesc: 'Open a terminal and type the decoded command. No password needed.',
+          stepCompeteLabel: 'Solve',
+          stepCompeteDesc: 'Statistics and data tasks, auto-scored. No discretion, just your results.',
           stepWinLabel: 'Win',
-          stepWinDesc: 'The top score at the end of each round wins. It is that simple. And that hard.',
+          stepWinDesc: 'Highest score at the end of the round wins the scholarship.',
           prizeLabel: 'What You Win',
-          prizeSub: 'Real money. Real semester. Yours if you earn it.',
+          prizeSub: 'For tuition, exams, and course materials. Paid to your institution or reimbursed with receipts.',
           coversTitle: 'Covers',
           coversTuition: 'Tuition fees',
           coversExam: 'Exam registration fees',
@@ -793,18 +792,18 @@
           howNot: 'Does not cover living expenses, housing, or food',
           eligLabel: 'Who Can Enter',
           eligUni: 'Enrolled at a Swiss university or Fachhochschule. ETH, EPFL, UZH, UNIBE, ZHAW, FHNW, BFH, OST, SUPSI, HSLU, others.',
-          eligEmail: 'You need a university email. Not Gmail. Not Hotmail. Your institutional address. You know where to find it.',
-          eligSolo: 'Solo. No team. Just you.',
+          eligEmail: 'You need your university email (e.g. name@students.uzh.ch). That is how we verify enrollment.',
+          eligSolo: 'Individual participation. No teams.',
           pillFormat: '<b>Format:</b> individual',
           pillLocation: '<b>Location:</b> online, SSH terminal',
           pillLang: '<b>Language:</b> English',
           pillElig: '<b>Eligibility:</b> Swiss universities and Fachhochschulen',
           loopLabel: 'Stay in the Loop',
-          waitlistHeaderText: 'Next round is coming. Be ready.',
+          waitlistHeaderText: 'Next round in planning',
           waitlistCountSuffix: 'students in',
           waitlistBtnLabel: 'Notify me when next round opens',
-          waitlistSuccessText: 'You are in. We will reach you when the next round opens. Go practice.',
-          waitlistNote: 'University email only. We will know if it is not.',
+          waitlistSuccessText: 'Signed up. We will write you when the next round starts.',
+          waitlistNote: 'Please use your university email address.',
           footerText: '2026 LuckHack &nbsp;&bull;&nbsp; Scholarship Challenge for Swiss Students &nbsp;&bull;&nbsp; luckhack.ch',
           submitting: 'Submitting...',
           notifyShort: 'Notify me'
