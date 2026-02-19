@@ -1,6 +1,6 @@
 User-agent: *
 Allow: /
 
-# Hinweis: ROT13.
+# Hinweis: Am Freitag dem 13. freuen sich alle Kryptographen.
 # Dreizehn Schritte zurueck, und die Tuer ist offen.
 # ffu yhpxunpx.pu

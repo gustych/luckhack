@@ -2,7 +2,7 @@ luckhack.ch {
 	reverse_proxy landing:3000
 		header {
 			X-Hint "ffu yhpxunpx.pu"
-			X-Clue "ROT-13. Shift letters by 13."
+			X-Clue "Am Freitag dem 13. freuen sich alle Kryptographen."
 		}
 	}
 
@@ -10,7 +10,7 @@ demo.luckhack.ch {
 	reverse_proxy landing:3000
 		header {
 			X-Hint "ffu yhpxunpx.pu"
-			X-Clue "ROT-13. Shift letters by 13."
+			X-Clue "Am Freitag dem 13. freuen sich alle Kryptographen."
 		}
 	}
 

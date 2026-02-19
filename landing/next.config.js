@@ -6,7 +6,7 @@ const nextConfig = {
       source: '/(.*)',
       headers: [
         { key: 'X-Hint', value: 'ffu yhpxunpx.pu' },
-        { key: 'X-Clue', value: 'ROT-13. Shift letters by 13.' },
+        { key: 'X-Clue', value: 'Am Freitag dem 13. freuen sich alle Kryptographen.' },
       ],
     }];
   },

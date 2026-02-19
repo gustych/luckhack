@@ -41,7 +41,7 @@ luckhack/
 
 ### Just Completed
 - Ready Player One puzzle redesign: landing page no longer reveals the SSH command
-- Terminal box shows only `"ffu yhpxunpx.pu"` + a ROT13 hint
+- Terminal box shows only `"ffu yhpxunpx.pu"` + a cryptography hint
 - Scattered clues: HTML source comment, HTTP headers, robots.txt, og:description
 - SSH server accepts all connections (any user, any/empty password)
 - Unknown users get ephemeral guest + username creation TUI screen

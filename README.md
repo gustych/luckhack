@@ -19,7 +19,7 @@ docker compose up -d --build
 ## How It Works
 
 1. Player visits luckhack.ch, sees an encoded message: `"ffu yhpxunpx.pu"`
-2. Curious explorers find clues (HTML source, HTTP headers, robots.txt) pointing to ROT13
+2. Curious explorers find clues (HTML source, HTTP headers, robots.txt) that reveal the SSH entry
 3. Decode → `ssh luckhack.ch`
 4. Connect, choose a username, enter the arena
 5. Solve statistics tasks, compete on leaderboard
