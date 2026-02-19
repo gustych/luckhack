@@ -29,7 +29,7 @@ services:
   ssh-game:
     build: ./ssh-server
     ports:
-      - "2222:2222"
+      - "22:2222"
     volumes:
       - ssh_hostkeys:/app/.ssh
       - ssh_data:/app/data

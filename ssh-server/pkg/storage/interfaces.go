@@ -159,6 +159,8 @@ type TeamRepository interface {
 	AddSSHKey(ctx context.Context, teamID, publicKey, fingerprint string) error
 	List(ctx context.Context) ([]*Team, error)
 	UpdateStatus(ctx context.Context, id, status string) error
+	UpdateName(ctx context.Context, id, name string) error
+	NameExists(ctx context.Context, name string) (bool, error)
 }
 
 // WalletRepository defines wallet binding operations.

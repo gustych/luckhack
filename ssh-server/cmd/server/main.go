@@ -365,47 +365,23 @@ func main() {
 		wish.WithPasswordAuth(func(ctx ssh.Context, password string) bool {
 			user := ctx.User()
 
-			// Magic "demo" user: auto-register and login with NO password check
-			if user == "demo" {
-				// Create ephemeral team
-				suffix := time.Now().UnixNano() % 10000
-				teamName := fmt.Sprintf("Demo_%04d", suffix)
-				email := fmt.Sprintf("demo_%04d@luckhack.ch", suffix)
-
-				team, err := teamRegistry.Register(teamName, email, "")
-				if err != nil {
-					log.Error("Failed to register demo user", "error", err)
-					return false
-				}
-
-				ctx.SetValue("auth_method", "password")
-				return completeLogin(ctx, team)
-			}
-
-			// alfred.escher: single-player auto-login, no password required
-			if user == "alfred.escher" {
-				team, err := teamRegistry.GetByID("alfred.escher")
-				if err != nil {
-					// fallback: register on the fly
-					team, err = teamRegistry.Register("Alfred Escher", "alfred@luckhack.ch", "")
-					if err != nil {
-						log.Error("Failed to register alfred.escher", "error", err)
-						return false
-					}
-				}
-				ctx.SetValue("auth_method", "password")
-				return completeLogin(ctx, team)
-			}
-
 			team, err := teamRegistry.GetByID(user)
 			if err != nil {
-				log.Warn("Authentication failed",
-					"user", ctx.User(),
-					"error", "team not found",
-				)
-				return false
+				// Unknown user: create ephemeral guest
+				suffix := time.Now().UnixNano() % 100000
+				guestName := fmt.Sprintf("guest_%05d", suffix)
+				guestEmail := fmt.Sprintf("guest_%05d@luckhack.ch", suffix)
+				team, err = teamRegistry.Register(guestName, guestEmail, "")
+				if err != nil {
+					log.Error("Failed to register guest", "error", err)
+					return false
+				}
+				ctx.SetValue("auth_method", "password")
+				ctx.SetValue("needs_username", "true")
+				return completeLogin(ctx, team)
 			}
-			if team.LoginToken == "" || password != team.LoginToken {
+			// Known team with token: check token
+			if team.LoginToken != "" && password != team.LoginToken {
 				log.Warn("Authentication failed",
 					"user", ctx.User(),
 					"error", "invalid login token",
@@ -494,6 +470,7 @@ func teaHandler(s ssh.Session) (tea.Model, []tea.ProgramOption) {
 	teamName, _ := s.Context().Value("team_name").(string)
 	sessionToken, _ := s.Context().Value("session_token").(string)
 	sessionID, _ := s.Context().Value("session_id").(string)
+	needsUsername, _ := s.Context().Value("needs_username").(string)
 
 	seedBalance := ledger.Balance{AT: 75, MT: 120}
 	if tokenLedger != nil && teamID != "" {
@@ -538,7 +515,7 @@ func teaHandler(s ssh.Session) (tea.Model, []tea.ProgramOption) {
 	cmdReg.Register(commands.AdminHandler{Teams: teamRegistry, Sessions: sessionManager, Wallets: walletRegistry, Ledger: tokenLedger})
 	cmdReg.Register(commands.GlossaryHandler{})
 
-	m := initialModel(pty.Window.Width, pty.Window.Height, renderer, s.User(), teamID, teamName, sessionToken, sessionID, tokenLedger, seedBalance, paymentMonitor, gs, cmdReg)
+	m := initialModel(pty.Window.Width, pty.Window.Height, renderer, s.User(), teamID, teamName, sessionToken, sessionID, tokenLedger, seedBalance, paymentMonitor, gs, cmdReg, needsUsername == "true")
 	return m, []tea.ProgramOption{tea.WithAltScreen()}
 }
 
@@ -579,6 +556,9 @@ type model struct {
 	teamName         string
 	sessionToken     string
 	sessionID        string
+	needsUsername    bool
+	usernameInput   textinput.Model
+	usernameError   string
 	showWelcome      bool
 	currentView      view
 	quitting         bool
@@ -858,7 +838,7 @@ func tickCmd() tea.Cmd {
 	})
 }
 
-func initialModel(width, height int, renderer *lipgloss.Renderer, user, teamID, teamName, sessionToken, sessionID string, l *ledger.Registry, bal ledger.Balance, payMon *payments.Monitor, g *game.GameState, reg *commands.Registry) model {
+func initialModel(width, height int, renderer *lipgloss.Renderer, user, teamID, teamName, sessionToken, sessionID string, l *ledger.Registry, bal ledger.Balance, payMon *payments.Monitor, g *game.GameState, reg *commands.Registry, needsUsername bool) model {
 	epochNum, phase, remaining := epochManager.CurrentState()
 
 	ti := textinput.New()
@@ -875,6 +855,16 @@ func initialModel(width, height int, renderer *lipgloss.Renderer, user, teamID, 
 	if teamName != "" {
 		displayName = teamName
 	}
+
+	ui := textinput.New()
+	ui.Placeholder = "username"
+	ui.Focus()
+	ui.CharLimit = 32
+	ui.Width = width - 20
+	ui.PromptStyle = lipgloss.NewStyle().Foreground(colorAccent).Bold(true)
+	ui.Prompt = "> "
+	ui.TextStyle = lipgloss.NewStyle().Foreground(colorText)
+	ui.PlaceholderStyle = lipgloss.NewStyle().Foreground(colorMuted)
 
 	var protoView []protocol
 	gasVal := 0.018
@@ -904,7 +894,9 @@ func initialModel(width, height int, renderer *lipgloss.Renderer, user, teamID, 
 		teamName:         displayName,
 		sessionToken:     sessionToken,
 		sessionID:        sessionID,
-		showWelcome:      true,
+		needsUsername:    needsUsername,
+		usernameInput:   ui,
+		showWelcome:      !needsUsername,
 		currentView:      viewArena,
 		epoch:            epochNum,
 		phase:            string(phase),
@@ -935,11 +927,52 @@ func initialModel(width, height int, renderer *lipgloss.Renderer, user, teamID, 
 }
 
 func (m model) Init() tea.Cmd {
+	if m.needsUsername {
+		return textinput.Blink
+	}
 	return tea.Batch(textinput.Blink, tickCmd())
 }
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmds []tea.Cmd
+
+	// Username creation screen
+	if m.needsUsername {
+		switch msg := msg.(type) {
+		case tea.WindowSizeMsg:
+			m.width = msg.Width
+			m.height = msg.Height
+			m.usernameInput.Width = m.width - 20
+			return m, nil
+		case tea.KeyMsg:
+			switch msg.String() {
+			case "ctrl+c":
+				m.quitting = true
+				return m, tea.Quit
+			case "enter":
+				name := strings.TrimSpace(m.usernameInput.Value())
+				if err := validateUsername(name); err != nil {
+					m.usernameError = err.Error()
+					return m, nil
+				}
+				if teamRegistry.NameExists(name) {
+					m.usernameError = "Name already taken. Try another."
+					return m, nil
+				}
+				if err := teamRegistry.Rename(m.teamID, name); err != nil {
+					m.usernameError = "Failed to save. Try again."
+					return m, nil
+				}
+				m.teamName = name
+				m.needsUsername = false
+				m.showWelcome = true
+				return m, tea.Batch(textinput.Blink, tickCmd())
+			}
+		}
+		var cmd tea.Cmd
+		m.usernameInput, cmd = m.usernameInput.Update(msg)
+		return m, cmd
+	}
 
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
@@ -1395,6 +1428,21 @@ func outcomeShare(protos []scoring.ProtocolState, name string) float64 {
 	return 0
 }
 
+func validateUsername(name string) error {
+	if len(name) < 3 {
+		return fmt.Errorf("min 3 characters")
+	}
+	if len(name) > 32 {
+		return fmt.Errorf("max 32 characters")
+	}
+	for _, c := range name {
+		if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_') {
+			return fmt.Errorf("only letters, numbers, underscores")
+		}
+	}
+	return nil
+}
+
 func getPaymentStatusTone(status wallets.PaymentStatus) string {
 	switch status {
 	case wallets.PaymentVerified:
@@ -1429,6 +1477,11 @@ func (m *model) refreshBalances() {
 func (m model) View() string {
 	if m.quitting {
 		return "\n  Goodbye! See you in the arena.\n\n"
+	}
+
+	// Show username creation screen
+	if m.needsUsername {
+		return m.renderUsernameCreation()
 	}
 
 	// Show welcome screen
@@ -1887,6 +1940,43 @@ func (m model) renderHelp(header, muted lipgloss.Style) string {
 	lines = append(lines, muted.Render("  MT is not score; it's a tie-breaker"))
 
 	return strings.Join(lines, "\n")
+}
+
+func (m model) renderUsernameCreation() string {
+	accentStyle := lipgloss.NewStyle().Foreground(colorAccent).Bold(true)
+	mutedStyle := lipgloss.NewStyle().Foreground(colorMuted)
+	badStyle := lipgloss.NewStyle().Foreground(colorBad)
+	boxStyle := lipgloss.NewStyle().
+		Border(lipgloss.RoundedBorder()).
+		BorderForeground(colorBorder).
+		Padding(1, 3)
+
+	var content strings.Builder
+	content.WriteString("\n")
+	content.WriteString(accentStyle.Render("  LUCKHACK"))
+	content.WriteString("\n\n")
+	content.WriteString(mutedStyle.Render("  You found the entrance. Choose a username to begin."))
+	content.WriteString("\n\n")
+	content.WriteString(mutedStyle.Render("  Rules: 3-32 characters, letters, numbers, underscores"))
+	content.WriteString("\n\n")
+	content.WriteString("  " + m.usernameInput.View())
+	content.WriteString("\n")
+	if m.usernameError != "" {
+		content.WriteString("\n")
+		content.WriteString("  " + badStyle.Render(m.usernameError))
+		content.WriteString("\n")
+	}
+	content.WriteString("\n")
+	content.WriteString(mutedStyle.Render("  Press Enter to confirm, Ctrl+C to quit"))
+	content.WriteString("\n")
+
+	return lipgloss.Place(
+		m.width,
+		m.height,
+		lipgloss.Center,
+		lipgloss.Center,
+		boxStyle.Render(content.String()),
+	)
 }
 
 func (m model) renderWelcome() string {

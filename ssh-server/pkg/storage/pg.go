@@ -201,6 +201,29 @@ func (r *pgTeamRepo) UpdateStatus(ctx context.Context, id, status string) error 
 	return nil
 }
 
+func (r *pgTeamRepo) UpdateName(ctx context.Context, id, name string) error {
+	res, err := r.db.ExecContext(ctx,
+		`UPDATE teams SET name = $1 WHERE id = $2`, name, id)
+	if err != nil {
+		return err
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+func (r *pgTeamRepo) NameExists(ctx context.Context, name string) (bool, error) {
+	var count int
+	err := r.db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM teams WHERE name = $1`, name).Scan(&count)
+	if err != nil {
+		return false, err
+	}
+	return count > 0, nil
+}
+
 // --- Wallet Repository ---
 
 type pgWalletRepo struct {

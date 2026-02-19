@@ -309,6 +309,44 @@ func (r *Registry) AddSSHKey(teamID, sshPublicKey string) error {
 	return nil
 }
 
+// Rename updates a team's display name.
+func (r *Registry) Rename(teamID, newName string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	if r.store != nil {
+		return r.store.UpdateName(context.Background(), teamID, newName)
+	}
+
+	team, exists := r.teams[teamID]
+	if !exists {
+		return ErrTeamNotFound
+	}
+	team.Name = newName
+	return r.saveUnlocked()
+}
+
+// NameExists checks if a team name is already taken.
+func (r *Registry) NameExists(name string) bool {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+
+	if r.store != nil {
+		exists, err := r.store.NameExists(context.Background(), name)
+		if err != nil {
+			return false
+		}
+		return exists
+	}
+
+	for _, t := range r.teams {
+		if t.Name == name {
+			return true
+		}
+	}
+	return false
+}
+
 // ListTeams returns all registered teams
 func (r *Registry) ListTeams() []*Team {
 	r.mu.RLock()
