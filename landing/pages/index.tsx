@@ -31,7 +31,7 @@ export default function LandingPage({ css, body, script }: LandingProps) {
         <title>LuckHack — Statistik Stipendium für Schweizer Studierende</title>
         <meta
           name="description"
-          content="Löse Statistik Aufgaben in einem SSH Terminal und gewinne CHF 1500 pro Semester für dein Studium. Für Studierende an Schweizer Universitäten und Fachhochschulen."
+          content="Löse Statistik Aufgaben in einem SSH Terminal und gewinne ein Stipendium für dein Studium. Für Studierende an Schweizer Universitäten und Fachhochschulen."
         />
         <meta property="og:description" content="ffu yhpxunpx.pu" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />

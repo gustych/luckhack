@@ -6,7 +6,7 @@
     <title>LuckHack — Statistik Stipendium für Schweizer Studierende</title>
     <meta
       name="description"
-      content="Löse Statistik Aufgaben in einem SSH Terminal und gewinne CHF 1500 pro Semester für dein Studium. Für Studierende an Schweizer Universitäten und Fachhochschulen."
+      content="Löse Statistik Aufgaben in einem SSH Terminal und gewinne ein Stipendium für dein Studium. Für Studierende an Schweizer Universitäten und Fachhochschulen."
     />
     <style>
       :root {
@@ -556,7 +556,7 @@
             </div>
           </div>
           <div class="hud" aria-label="fast facts">
-            <div class="chip"><b data-i18n="chipPrizeLabel">PREIS</b>=<span class="warn">CHF 1500</span>/Sem</div>
+            <div class="chip"><b data-i18n="chipPrizeLabel">PREIS</b>=<span class="warn" data-i18n="chipPrizeVal">Stipendium</span></div>
             <div class="chip"><b data-i18n="chipModeLabel">MODUS</b>=ssh_arena</div>
             <div class="chip"><b data-i18n="chipTargetLabel">ZIEL</b>=<span data-i18n="chipTargetVal">CH Studierende</span></div>
             <button class="chip lang-toggle" id="langToggle" type="button">EN</button>
@@ -574,7 +574,7 @@
 | |  | | | | |    | ' / | |_| | / _ \| |__| ' /
 | |__| |_| | |____| . \ |  _  |/ ___ \  __| . \
 |_____\___/ \_____|_|\_\|_| |_/_/   \_\___|_|\_\</pre>
-          <div class="hero-title" data-i18n="heroTitle">CHF 1500 pro Semester. Für dich, falls du gut genug bist.</div>
+          <div class="hero-title" data-i18n="heroTitle">Dein Stipendium. Gewinne es mit Statistik.</div>
           <div class="hero-sub" data-i18n-html="heroSub">
             LuckHack ist eine Statistik Challenge für Schweizer Studierende. Unten steht eine Nachricht. Was sie bedeutet, findest du heraus.
           </div>
@@ -625,9 +625,9 @@
         <!-- PRIZE -->
         <section class="panel view">
           <span class="section-label" data-i18n="prizeLabel">Was du gewinnst</span>
-          <span class="prize-amount">CHF 1500 / Semester</span>
+          <h2 data-i18n="prizeHeadline" style="font-size: 20px; font-weight: 900; color: var(--warn); margin: 4px 0 8px;">Stipendium für dein Studium</h2>
           <p style="margin: 0 0 14px; color: var(--muted); font-size: 13px;" data-i18n="prizeSub">
-            Für Studiengebühren, Prüfungen und Lehrmittel. Direkt an deine Hochschule oder per Quittung erstattet.
+            Deckt deine laufenden Studienkosten. Direkt an deine Hochschule oder per Quittung erstattet.
           </p>
           <div class="grid2">
             <div class="card">
@@ -693,7 +693,7 @@
 
       <footer class="bottombar">
         <div class="bottombar-inner">
-          <div class="muted" style="font-size: 12px;" data-i18n-html="footerText">2026 LuckHack &nbsp;&bull;&nbsp; Stipendium Challenge für Schweizer Studierende &nbsp;&bull;&nbsp; luckhack.ch</div>
+          <div class="muted" style="font-size: 12px;" data-i18n-html="footerText">2026 LuckHack &nbsp;&bull;&nbsp; Stipendium Challenge für Schweizer Studierende &nbsp;&bull;&nbsp; <a href="/agb" data-i18n="agbLink">AGB</a> &nbsp;&bull;&nbsp; luckhack.ch</div>
         </div>
       </footer>
     </div>
@@ -709,7 +709,8 @@
 	          chipModeLabel: 'MODUS',
 	          chipTargetLabel: 'ZIEL',
 	          chipTargetVal: 'CH Studierende',
-	          heroTitle: 'CHF 1500 pro Semester. Gewinne mit Statistik.',
+	          chipPrizeVal: 'Stipendium',
+	          heroTitle: 'Dein Stipendium. Gewinne es mit Statistik.',
 	          heroSub: 'LuckHack ist eine Statistik-Challenge für Schweizer Studierende: Transmission entschlüsseln → per SSH verbinden → Aufgaben lösen → Top-Score gewinnt.',
 	          transmissionSig: '— Hinweis: Am Freitag dem 13. freuen sich alle Kryptographen.',
 	          riddleHint: 'SSH: ein Terminal-Programm. Vorinstalliert auf Mac und Linux. Auf Windows: Windows Terminal oder PowerShell öffnen.',
@@ -723,7 +724,8 @@
 	          stepWinLabel: 'Gewinnen',
 	          stepWinDesc: 'Am Ende der Runde gewinnt der höchste Score das Stipendium.',
 	          prizeLabel: 'Was du gewinnst',
-	          prizeSub: 'Für Studiengebühren, Prüfungen und Lehrmittel. Direkt an deine Hochschule oder per Quittung erstattet.',
+	          prizeHeadline: 'Stipendium für dein Studium',
+	          prizeSub: 'Deckt deine laufenden Studienkosten. Direkt an deine Hochschule oder per Quittung erstattet.',
           coversTitle: 'Deckt ab',
           coversTuition: 'Studiengebühren',
           coversExam: 'Prüfungsgebühren',
@@ -746,7 +748,8 @@
           waitlistBtnLabel: 'Benachrichtige mich',
           waitlistSuccessText: 'Eingetragen. Wir schreiben dir, sobald die nächste Runde startet.',
           waitlistNote: 'Bitte verwende deine Uni E-Mail Adresse.',
-          footerText: '2026 LuckHack &nbsp;&bull;&nbsp; Stipendium Challenge für Schweizer Studierende &nbsp;&bull;&nbsp; luckhack.ch',
+          footerText: '2026 LuckHack &nbsp;&bull;&nbsp; Stipendium Challenge für Schweizer Studierende &nbsp;&bull;&nbsp; <a href="/agb">AGB</a> &nbsp;&bull;&nbsp; luckhack.ch',
+          agbLink: 'AGB',
           submitting: 'Wird gesendet...',
           notifyShort: 'Benachrichtigen'
         },
@@ -756,7 +759,8 @@
 	          chipModeLabel: 'MODE',
 	          chipTargetLabel: 'TARGET',
 	          chipTargetVal: 'CH students',
-	          heroTitle: 'CHF 1,500 per semester. Win with statistics.',
+	          chipPrizeVal: 'Scholarship',
+	          heroTitle: 'Your scholarship. Win it with statistics.',
 	          heroSub: 'LuckHack is a statistics challenge for Swiss students: decode the transmission → connect via SSH → solve tasks → top score wins.',
 	          transmissionSig: '— Hint: On Friday the 13th, all cryptographers smile.',
 	          riddleHint: 'SSH: a terminal program. Pre-installed on Mac and Linux. On Windows: open Windows Terminal or PowerShell.',
@@ -770,7 +774,8 @@
 	          stepWinLabel: 'Win',
 	          stepWinDesc: 'At the end of the round, the top score wins the scholarship.',
 	          prizeLabel: 'What You Win',
-	          prizeSub: 'For tuition, exams, and course materials. Paid to your institution or reimbursed with receipts.',
+	          prizeHeadline: 'Scholarship for your studies',
+	          prizeSub: 'Covers your ongoing study costs. Paid to your institution or reimbursed with receipts.',
           coversTitle: 'Covers',
           coversTuition: 'Tuition fees',
           coversExam: 'Exam registration fees',
@@ -793,7 +798,8 @@
           waitlistBtnLabel: 'Notify me when next round opens',
           waitlistSuccessText: 'Signed up. We will write you when the next round starts.',
           waitlistNote: 'Please use your university email address.',
-          footerText: '2026 LuckHack &nbsp;&bull;&nbsp; Scholarship Challenge for Swiss Students &nbsp;&bull;&nbsp; luckhack.ch',
+          footerText: '2026 LuckHack &nbsp;&bull;&nbsp; Scholarship Challenge for Swiss Students &nbsp;&bull;&nbsp; <a href="/agb">T&amp;C</a> &nbsp;&bull;&nbsp; luckhack.ch',
+          agbLink: 'T&C',
           submitting: 'Submitting...',
           notifyShort: 'Notify me'
         }
