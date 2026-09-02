@@ -12,6 +12,7 @@
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="/design-tokens/base.css" />
     <link rel="stylesheet" href="/design-tokens/luckhack.css" />
+    <script>document.documentElement.classList.add("has-js");</script>
     <style>
       :root {
         color-scheme: dark;
@@ -225,75 +226,302 @@
         color: var(--muted);
       }
 
+      .campaign-layout {
+        display: grid;
+        grid-template-columns: minmax(220px, 0.34fr) minmax(0, 0.66fr);
+        gap: clamp(28px, 5vw, 72px);
+        align-items: start;
+      }
+
+      .campaign-rail {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .campaign-step {
+        min-height: 54vh;
+        padding: 28px 20px 36px 0;
+        border-top: 1px solid var(--line);
+      }
+
+      .campaign-step:last-child {
+        min-height: 40vh;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .campaign-step a {
+        display: block;
+        text-decoration: none;
+      }
+
+      .step-label,
+      .board-label,
+      .metric-label {
+        color: var(--green);
+        font: 600 12px/1.4 var(--mono);
+      }
+
+      .campaign-step h3 {
+        margin-top: 12px;
+        font-size: clamp(24px, 2.6vw, 34px);
+        line-height: 1.08;
+      }
+
+      .campaign-step p {
+        margin-top: 14px;
+        color: var(--muted);
+        font-size: 15px;
+      }
+
+      .campaign-step a[aria-current="step"] h3 {
+        color: var(--green);
+      }
+
+      .board-column {
+        position: sticky;
+        top: 24px;
+      }
+
       .tui-frame {
         margin: 0;
-        padding: clamp(10px, 1.6vw, 20px);
-        background: rgb(var(--token-color-luck-text-rgb) / 0.06);
+        padding: clamp(8px, 1.2vw, 14px);
         border: 1px solid var(--line);
+        background: rgb(var(--token-color-luck-panel-rgb));
       }
 
       .tui-window {
-        min-height: clamp(420px, 58vw, 600px);
-        border: 1px solid rgb(var(--token-color-luck-text-rgb) / 0.35);
+        min-height: 590px;
+        border: 1px solid rgb(var(--token-color-luck-text-rgb) / 0.32);
         background: var(--ink);
         box-shadow: 0 24px 70px rgb(var(--token-color-luck-bg-rgb) / 0.5);
       }
 
       .tui-bar {
-        height: 46px;
-        padding: 0 16px;
+        min-height: 46px;
+        padding: 10px 16px;
         border-bottom: 1px solid var(--line);
         display: flex;
         align-items: center;
         justify-content: space-between;
+        gap: 16px;
         color: var(--faint);
-        font: 500 12px/1 var(--mono);
+        font: 500 12px/1.35 var(--mono);
       }
 
-      .tui-canvas {
-        min-height: inherit;
-        padding: clamp(24px, 4vw, 56px);
+      .board-state {
+        min-height: 542px;
+        padding: clamp(22px, 3vw, 38px);
+      }
+
+      .has-js .board-state:not(.is-active) {
+        display: none;
+      }
+
+      .board-head {
+        margin-bottom: 24px;
+        display: flex;
+        align-items: start;
+        justify-content: space-between;
+        gap: 20px;
+      }
+
+      .board-head h3 {
+        margin-top: 8px;
+        font: 650 clamp(24px, 3vw, 38px)/1.05 var(--ui);
+        letter-spacing: -0.03em;
+      }
+
+      .board-progress {
+        flex: 0 0 auto;
+        color: var(--amber);
+        font: 600 12px/1.4 var(--mono);
+        text-align: right;
+      }
+
+      .board-grid,
+      .protocol-grid,
+      .decision-grid {
         display: grid;
-        align-items: center;
+        gap: 12px;
       }
 
-      .terminal-kicker {
-        color: var(--green);
-        font: 600 13px/1 var(--mono);
+      .board-grid {
+        grid-template-columns: minmax(0, 1fr) minmax(210px, 0.7fr);
       }
 
-      .terminal-title {
-        max-width: 560px;
-        margin: 16px 0 28px;
-        font-size: clamp(24px, 3.6vw, 40px);
-        line-height: 1.14;
+      .panel-card,
+      .protocol-card,
+      .decision-card,
+      .score-receipt {
+        border: 1px solid var(--line);
+        background: rgb(var(--token-color-luck-panel-rgb));
       }
 
-      .terminal-flow {
-        max-width: 560px;
+      .panel-card {
+        padding: 18px;
+      }
+
+      .observation-grid {
+        margin-top: 16px;
         display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        border-block: 1px solid var(--line);
+        grid-template-columns: repeat(6, 1fr);
+        gap: 7px;
       }
 
-      .terminal-flow span {
-        padding: 14px 12px 14px 0;
-        color: var(--faint);
+      .observation {
+        height: 46px;
+        border: 1px solid rgb(var(--token-color-luck-accent2-rgb) / 0.38);
+        background: rgb(var(--token-color-luck-accent2-rgb) / 0.1);
+        display: flex;
+        align-items: end;
+        padding: 5px;
+      }
+
+      .observation::after {
+        width: 100%;
+        height: var(--height);
+        content: "";
+        background: var(--cyan);
+      }
+
+      .meter {
+        margin-top: 14px;
+        height: 8px;
+        background: rgb(var(--token-color-luck-text-rgb) / 0.12);
+      }
+
+      .meter span {
+        display: block;
+        width: 85%;
+        height: 100%;
+        background: var(--green);
+      }
+
+      .forecast-list,
+      .reveal-list {
+        margin: 14px 0 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .forecast-list li,
+      .reveal-list li {
+        padding: 10px 0;
+        border-top: 1px solid var(--line);
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        color: var(--muted);
         font: 500 12px/1.4 var(--mono);
       }
 
-      .terminal-flow .complete {
+      .sealed {
         color: var(--green);
       }
 
-      .terminal-flow .current {
+      .open {
         color: var(--amber);
       }
 
-      .tui-frame figcaption {
-        padding: 14px 4px 0;
+      .protocol-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .protocol-card {
+        padding: 16px;
+      }
+
+      .protocol-card h4,
+      .decision-card h4 {
+        margin: 0;
+        color: var(--cream);
+        font: 650 16px/1.2 var(--ui);
+      }
+
+      .protocol-value {
+        margin-top: 16px;
+        color: var(--green);
+        font: 600 22px/1 var(--mono);
+      }
+
+      .protocol-meta {
+        margin-top: 8px;
         color: var(--faint);
-        font: 400 13px/1.5 var(--mono);
+        font: 500 11px/1.5 var(--mono);
+      }
+
+      .hidden-allocation {
+        margin-top: 14px;
+        padding-top: 10px;
+        border-top: 1px solid var(--line);
+        color: var(--amber);
+        font: 500 11px/1.4 var(--mono);
+      }
+
+      .private-warning {
+        padding: 18px;
+        border-left: 3px solid var(--amber);
+        background: rgb(var(--token-color-luck-warn-rgb) / 0.1);
+      }
+
+      .private-warning strong {
+        display: block;
+        color: var(--amber);
+        font: 600 13px/1.4 var(--mono);
+      }
+
+      .private-warning p {
+        margin-top: 10px;
+        color: var(--cream);
+      }
+
+      .decision-grid {
+        margin-top: 16px;
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .decision-card {
+        padding: 18px;
+      }
+
+      .decision-card p {
+        margin-top: 10px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      .carry-row {
+        margin-top: 18px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .carry-row span {
+        padding: 7px 10px;
+        border: 1px solid var(--line);
+        color: var(--faint);
+        background: rgb(var(--token-color-luck-panel-rgb));
+        font: 500 11px/1 var(--mono);
+      }
+
+      .score-receipt {
+        padding: clamp(20px, 3vw, 32px);
+      }
+
+      .formula {
+        margin-top: 24px;
+        padding: 18px;
+        color: var(--green);
+        background: var(--ink);
+        font: 600 clamp(15px, 2vw, 20px)/1.5 var(--mono);
+      }
+
+      .tui-frame figcaption {
+        padding: 12px 4px 0;
+        color: var(--faint);
+        font: 400 12px/1.5 var(--mono);
       }
 
       /* Scoring and fairness */
@@ -396,6 +624,11 @@
       }
 
       @media (max-width: 900px) {
+        .campaign-layout {
+          grid-template-columns: minmax(180px, 0.3fr) minmax(0, 0.7fr);
+          gap: 24px;
+        }
+
         .scoring-grid {
           grid-template-columns: 1fr;
         }
@@ -424,17 +657,45 @@
           font-size: clamp(24px, 7.5vw, 34px);
         }
 
-        .terminal-flow {
+        .campaign-layout {
           grid-template-columns: 1fr;
         }
 
-        .terminal-flow span {
-          padding: 10px 0;
-          border-bottom: 1px solid var(--line);
+        .campaign-step,
+        .campaign-step:last-child {
+          min-height: 0;
+          padding: 24px 0;
         }
 
-        .terminal-flow span:last-child {
-          border-bottom: 0;
+        .campaign-step a[aria-current="step"] h3 {
+          color: var(--cream);
+        }
+
+        .board-column {
+          position: static;
+        }
+
+        .has-js .board-state:not(.is-active) {
+          display: block;
+        }
+
+        .tui-window,
+        .board-state {
+          min-height: 0;
+        }
+
+        .board-state + .board-state {
+          border-top: 1px solid var(--line);
+        }
+
+        .board-grid,
+        .protocol-grid,
+        .decision-grid {
+          grid-template-columns: 1fr;
+        }
+
+        .observation-grid {
+          grid-template-columns: repeat(4, 1fr);
         }
 
         .score-line {
@@ -451,6 +712,10 @@
       @media (prefers-reduced-motion: reduce) {
         html {
           scroll-behavior: auto;
+        }
+
+        .board-state {
+          transition: none;
         }
       }
     </style>
@@ -493,36 +758,184 @@
       <section class="demo" id="demo" aria-labelledby="demo-title">
         <div class="inner">
           <div class="section-head">
-            <h2 id="demo-title">Das Spiel läuft im Terminal</h2>
+            <h2 id="demo-title">Eine Kampagne, vier Zustände</h2>
             <p>
-              Budget, Prognosen, Ergebnisse und das Aktionslog liegen in einer
-              einzigen SSH-Sitzung. Die Aufnahme zeigt einen vollständigen
-              Zyklus: Prognose, Aktion, Settlement.
+              Die Beispielrunde zeigt, welche Informationen dein Team erhält
+              und welche Entscheidungen bis zum Settlement offenbleiben.
             </p>
           </div>
 
-          <figure class="tui-frame">
-            <div class="tui-window">
-              <div class="tui-bar">
-                <span>LuckHack TUI</span>
-                <span>Aufnahme folgt</span>
-              </div>
-              <div class="tui-canvas">
-                <div>
-                  <span class="terminal-kicker">Rule Detective</span>
-                  <h3 class="terminal-title">Welche Regel erzeugt diese Punkte?</h3>
-                  <div class="terminal-flow" aria-label="Spielphasen">
-                    <span class="complete">Forecast abgeschlossen</span>
-                    <span class="current">Action läuft</span>
-                    <span>Settlement folgt</span>
+          <div class="campaign-layout">
+            <ol class="campaign-rail" aria-label="Kampagnenverlauf">
+              <li class="campaign-step" id="stage-signal" data-stage="signal">
+                <a href="#board-signal" aria-current="step">
+                  <span class="step-label">01 · Signal Hunt</span>
+                  <h3>Beobachten und testen</h3>
+                  <p>Private Daten, begrenzte Proben und vier versiegelte Prognosen.</p>
+                </a>
+              </li>
+              <li class="campaign-step" id="stage-pool" data-stage="pool">
+                <a href="#board-pool">
+                  <span class="step-label">02 · Pool Rush</span>
+                  <h3>Gegen verdeckte Züge spielen</h3>
+                  <p>Vier feste Punktepools, sichtbarer Druck und unbekannte Beträge.</p>
+                </a>
+              </li>
+              <li class="campaign-step" id="stage-shift" data-stage="shift">
+                <a href="#board-shift">
+                  <span class="step-label">03 · Rule Shift</span>
+                  <h3>Halten oder umstellen</h3>
+                  <p>Ein privates Warnsignal weist auf eine mögliche Regeländerung hin.</p>
+                </a>
+              </li>
+              <li class="campaign-step" id="stage-settlement" data-stage="settlement">
+                <a href="#board-settlement">
+                  <span class="step-label">Finale</span>
+                  <h3>Settlement</h3>
+                  <p>Die Arena deckt Prognosen, Poolanteile, Kosten und Risiko auf.</p>
+                </a>
+              </li>
+            </ol>
+
+            <div class="board-column">
+              <figure class="tui-frame">
+                <div class="tui-window">
+                  <div class="tui-bar">
+                    <span>LuckHack TUI · Beispielrunde</span>
+                    <span>Aufnahme folgt</span>
                   </div>
+
+                  <section class="board-state is-active" id="board-signal" data-board="signal" aria-labelledby="board-signal-title">
+                    <div class="board-head">
+                      <div>
+                        <span class="board-label">01 · Signal Hunt</span>
+                        <h3 id="board-signal-title">Was belohnt die Black Box?</h3>
+                      </div>
+                      <span class="board-progress">3 / 4 versiegelt</span>
+                    </div>
+                    <div class="board-grid">
+                      <div class="panel-card">
+                        <span class="metric-label">12 private Beobachtungen</span>
+                        <div class="observation-grid" aria-hidden="true">
+                          <span class="observation" style="--height: 34%"></span>
+                          <span class="observation" style="--height: 62%"></span>
+                          <span class="observation" style="--height: 47%"></span>
+                          <span class="observation" style="--height: 78%"></span>
+                          <span class="observation" style="--height: 56%"></span>
+                          <span class="observation" style="--height: 83%"></span>
+                          <span class="observation" style="--height: 42%"></span>
+                          <span class="observation" style="--height: 69%"></span>
+                          <span class="observation" style="--height: 51%"></span>
+                          <span class="observation" style="--height: 88%"></span>
+                          <span class="observation" style="--height: 65%"></span>
+                          <span class="observation" style="--height: 73%"></span>
+                        </div>
+                        <p class="protocol-meta">17 von 20 Proben verfügbar</p>
+                        <div class="meter" aria-label="17 von 20 Proben verfügbar"><span></span></div>
+                      </div>
+                      <div class="panel-card">
+                        <span class="metric-label">Prognosen</span>
+                        <ul class="forecast-list">
+                          <li><span>DriftSwap</span><span class="sealed">versiegelt</span></li>
+                          <li><span>VaultLend</span><span class="sealed">versiegelt</span></li>
+                          <li><span>HopGate</span><span class="sealed">versiegelt</span></li>
+                          <li><span>MintPark</span><span class="open">offen</span></li>
+                        </ul>
+                      </div>
+                    </div>
+                  </section>
+
+                  <section class="board-state" id="board-pool" data-board="pool" aria-labelledby="board-pool-title">
+                    <div class="board-head">
+                      <div>
+                        <span class="board-label">02 · Pool Rush</span>
+                        <h3 id="board-pool-title">Wo setzt du dein Budget ein?</h3>
+                      </div>
+                      <span class="board-progress">Beträge verdeckt</span>
+                    </div>
+                    <div class="protocol-grid">
+                      <article class="protocol-card">
+                        <h4>DriftSwap</h4>
+                        <p class="protocol-value">12&thinsp;000 Punkte</p>
+                        <p class="protocol-meta">buy / sell · Kostenfaktor 0.002</p>
+                        <p class="hidden-allocation">Aktivität verzögert · Rivalenbetrag verborgen</p>
+                      </article>
+                      <article class="protocol-card">
+                        <h4>VaultLend</h4>
+                        <p class="protocol-value">18&thinsp;000 Punkte</p>
+                        <p class="protocol-meta">lend / withdraw · Kostenfaktor 0.003</p>
+                        <p class="hidden-allocation">Aktivität verzögert · Rivalenbetrag verborgen</p>
+                      </article>
+                      <article class="protocol-card">
+                        <h4>HopGate</h4>
+                        <p class="protocol-value">9&thinsp;000 Punkte</p>
+                        <p class="protocol-meta">bridge · Kostenfaktor 0.001</p>
+                        <p class="hidden-allocation">Aktivität verzögert · Rivalenbetrag verborgen</p>
+                      </article>
+                      <article class="protocol-card">
+                        <h4>MintPark</h4>
+                        <p class="protocol-value">11&thinsp;000 Punkte</p>
+                        <p class="protocol-meta">mint / burn · Kostenfaktor 0.002</p>
+                        <p class="hidden-allocation">Aktivität verzögert · Rivalenbetrag verborgen</p>
+                      </article>
+                    </div>
+                  </section>
+
+                  <section class="board-state" id="board-shift" data-board="shift" aria-labelledby="board-shift-title">
+                    <div class="board-head">
+                      <div>
+                        <span class="board-label">03 · Rule Shift</span>
+                        <h3 id="board-shift-title">Glaubst du dem Signal?</h3>
+                      </div>
+                      <span class="board-progress">1 Regel geändert</span>
+                    </div>
+                    <div class="private-warning">
+                      <strong>Privater Hinweis · verrauscht</strong>
+                      <p>Das Verhalten von VaultLend könnte sich geändert haben.</p>
+                    </div>
+                    <div class="decision-grid" aria-label="Mögliche Entscheidungen">
+                      <article class="decision-card">
+                        <h4>Halten</h4>
+                        <p>Das bisherige Modell bleibt aktiv. Kein zusätzliches Budget wird verschoben.</p>
+                      </article>
+                      <article class="decision-card">
+                        <h4>Umstellen</h4>
+                        <p>Prognose und Verteilung ändern sich. Eine falsche Spur kann teuer werden.</p>
+                      </article>
+                    </div>
+                    <div class="carry-row" aria-label="Übernommener Kampagnenstand">
+                      <span>Daten übernommen</span>
+                      <span>Budget übernommen</span>
+                      <span>Score übernommen</span>
+                    </div>
+                  </section>
+
+                  <section class="board-state" id="board-settlement" data-board="settlement" aria-labelledby="board-settlement-title">
+                    <div class="board-head">
+                      <div>
+                        <span class="board-label">Finale</span>
+                        <h3 id="board-settlement-title">Alles wird aufgedeckt</h3>
+                      </div>
+                      <span class="board-progress">Settlement</span>
+                    </div>
+                    <div class="score-receipt">
+                      <span class="metric-label">Score receipt</span>
+                      <ul class="reveal-list">
+                        <li><span>Poolpunkte</span><span>Poolanteile offengelegt</span></li>
+                        <li><span>Prognosepunkte</span><span>Forecast gegen Ergebnis</span></li>
+                        <li><span>Kosten</span><span>Proben und Aktionen</span></li>
+                        <li><span>Risiko</span><span>Exposition gegen Unsicherheit</span></li>
+                      </ul>
+                      <p class="formula">Gesamt = Poolpunkte + Prognosepunkte − Kosten − Risiko</p>
+                    </div>
+                  </section>
                 </div>
-              </div>
+                <figcaption>
+                  Statischer Ersatz für die spätere TUI-Aufnahme. Keine Live-Daten.
+                </figcaption>
+              </figure>
             </div>
-            <figcaption>
-              Platzhalter für eine Terminalaufnahme mit Budget, Prognose und Ergebnis.
-            </figcaption>
-          </figure>
+          </div>
         </div>
       </section>
 
@@ -572,5 +985,34 @@
       <a class="brand" href="/">LUCK<span class="brand-slash">/</span>HACK</a>
       <span>Statistikturnier im Terminal</span>
     </footer>
+    <script>
+      (() => {
+        const steps = [...document.querySelectorAll("[data-stage]")];
+        const boards = [...document.querySelectorAll("[data-board]")];
+        if (!steps.length || !boards.length || !("IntersectionObserver" in window)) return;
+
+        const activate = (stage) => {
+          steps.forEach((step) => {
+            const link = step.querySelector("a");
+            if (!link) return;
+            if (step.dataset.stage === stage) link.setAttribute("aria-current", "step");
+            else link.removeAttribute("aria-current");
+          });
+          boards.forEach((board) => board.classList.toggle("is-active", board.dataset.board === stage));
+        };
+
+        const observer = new IntersectionObserver(
+          (entries) => {
+            const visible = entries
+              .filter((entry) => entry.isIntersecting)
+              .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+            if (visible) activate(visible.target.dataset.stage);
+          },
+          { rootMargin: "-30% 0px -45%", threshold: [0.1, 0.35, 0.6] },
+        );
+
+        steps.forEach((step) => observer.observe(step));
+      })();
+    </script>
   </body>
 </html>
