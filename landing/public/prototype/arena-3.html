@@ -1,0 +1,1017 @@
+<!doctype html>
+<html lang="de" data-brand="luckhack">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#060a07" />
+    <meta
+      name="description"
+      content="LuckHack ist ein Statistikturnier im Terminal. Finde verborgene Regeln, entscheide unter Unsicherheit und gewinne ein Stipendium."
+    />
+    <title>LuckHack Arena</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/design-tokens/base.css" />
+    <link rel="stylesheet" href="/design-tokens/luckhack.css" />
+    <style>
+      :root {
+        color-scheme: dark;
+        --page-pad: clamp(20px, 4vw, 72px);
+        --page-width: 1480px;
+        --cream: rgb(var(--token-color-off-white-rgb));
+        --ink: rgb(var(--token-color-luck-bg-rgb));
+        --green: rgb(var(--token-color-luck-accent-rgb));
+        --cyan: rgb(var(--token-color-luck-accent2-rgb));
+        --amber: rgb(var(--token-color-luck-warn-rgb));
+        --line-dark: rgb(var(--token-color-luck-bg-rgb) / 0.24);
+        --line-light: rgb(var(--token-color-luck-text-rgb) / 0.22);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+        background: var(--ink);
+      }
+
+      body {
+        min-width: 320px;
+        margin: 0;
+        color: var(--text);
+        font-family: var(--ui);
+        background: var(--ink);
+      }
+
+      a {
+        color: inherit;
+      }
+
+      .skip-link {
+        position: fixed;
+        top: 12px;
+        left: 12px;
+        z-index: 50;
+        padding: 10px 14px;
+        color: var(--ink);
+        background: var(--green);
+        font: 700 12px/1 var(--mono);
+        transform: translateY(-180%);
+      }
+
+      .skip-link:focus {
+        transform: translateY(0);
+      }
+
+      .masthead {
+        position: absolute;
+        inset: 0 0 auto;
+        z-index: 10;
+        height: 82px;
+        padding: 0 var(--page-pad);
+        display: grid;
+        grid-template-columns: 1fr auto;
+        align-items: center;
+        color: var(--cream);
+      }
+
+      .brand {
+        justify-self: start;
+        font: 900 clamp(17px, 1.5vw, 22px)/1 var(--mono);
+        letter-spacing: -0.07em;
+        text-decoration: none;
+      }
+
+      .brand-slash {
+        color: var(--cyan);
+      }
+
+      .nav {
+        justify-self: end;
+        display: flex;
+        gap: clamp(18px, 2.6vw, 42px);
+        font: 650 10px/1 var(--mono);
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+
+      .nav a {
+        text-decoration: none;
+      }
+
+      .nav a:hover,
+      .nav a:focus-visible {
+        color: var(--green);
+      }
+
+      .hero {
+        position: relative;
+        min-height: min(920px, 100svh);
+        overflow: hidden;
+        background:
+          radial-gradient(circle at 79% 54%, rgb(var(--token-color-luck-accent2-rgb) / 0.16), transparent 29%),
+          radial-gradient(circle at 72% 40%, rgb(var(--token-color-luck-accent-rgb) / 0.12), transparent 38%),
+          var(--ink);
+      }
+
+      .hero-inner {
+        width: min(var(--page-width), 100%);
+        min-height: inherit;
+        margin: 0 auto;
+        padding: 150px var(--page-pad) 110px;
+        display: grid;
+        grid-template-columns: minmax(0, 0.96fr) minmax(360px, 0.74fr);
+        gap: clamp(36px, 6vw, 100px);
+        align-items: center;
+      }
+
+      .kicker {
+        margin: 0 0 24px;
+        color: var(--green);
+        font: 700 10px/1.3 var(--mono);
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+      }
+
+      .hero h1 {
+        max-width: 900px;
+        margin: 0;
+        color: var(--cream);
+        font: 400 clamp(58px, 7.7vw, 126px)/0.84 var(--token-font-display), Georgia, serif;
+        letter-spacing: -0.075em;
+        text-transform: uppercase;
+      }
+
+      .hero h1 em {
+        color: var(--green);
+        font-style: italic;
+      }
+
+      .hero-intro {
+        max-width: 720px;
+        margin: 34px 0 0;
+        color: rgb(var(--token-color-luck-text-rgb) / 0.75);
+        font-size: clamp(16px, 1.3vw, 20px);
+        line-height: 1.55;
+      }
+
+      .hero-actions {
+        margin-top: 34px;
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+
+      .button {
+        min-height: 46px;
+        padding: 0 20px;
+        border: 1px solid var(--green);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--ink);
+        background: var(--green);
+        font: 750 11px/1 var(--mono);
+        letter-spacing: 0.08em;
+        text-decoration: none;
+        text-transform: uppercase;
+      }
+
+      .button.secondary {
+        color: var(--green);
+        background: transparent;
+      }
+
+      .button:hover,
+      .button:focus-visible {
+        color: var(--ink);
+        background: var(--cream);
+        border-color: var(--cream);
+      }
+
+      .hero-facts {
+        margin: 42px 0 0;
+        padding: 20px 0 0;
+        border-top: 1px solid var(--line-light);
+        display: flex;
+        gap: 32px;
+        color: rgb(var(--token-color-luck-text-rgb) / 0.62);
+        font: 650 10px/1.45 var(--mono);
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+      }
+
+      .hero-art {
+        position: relative;
+        min-height: 600px;
+        display: grid;
+        place-items: center;
+      }
+
+      .hero-art svg {
+        width: min(650px, 100%);
+        height: auto;
+        overflow: visible;
+      }
+
+      .contour {
+        fill: none;
+        stroke: rgb(var(--token-color-luck-accent-rgb) / 0.38);
+        stroke-width: 1.2;
+      }
+
+      .distribution {
+        fill: none;
+        stroke: var(--cyan);
+        stroke-width: 3;
+      }
+
+      .sample {
+        fill: var(--cream);
+      }
+
+      .sample.dim {
+        fill: rgb(var(--token-color-luck-text-rgb) / 0.38);
+      }
+
+      .outlier {
+        fill: var(--amber);
+      }
+
+      .interval {
+        fill: none;
+        stroke: var(--green);
+        stroke-width: 2;
+      }
+
+      .art-label {
+        position: absolute;
+        right: 0;
+        bottom: 8%;
+        max-width: 190px;
+        color: rgb(var(--token-color-luck-text-rgb) / 0.62);
+        font: 650 10px/1.55 var(--mono);
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+
+      .art-label strong {
+        display: block;
+        margin-bottom: 7px;
+        color: var(--amber);
+        font-weight: 700;
+      }
+
+      .demo {
+        padding: clamp(72px, 9vw, 150px) var(--page-pad);
+        color: var(--ink);
+        background: var(--cyan);
+      }
+
+      .section-inner {
+        width: min(var(--page-width), 100%);
+        margin: 0 auto;
+      }
+
+      .section-head {
+        margin-bottom: clamp(34px, 5vw, 72px);
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(280px, 0.4fr);
+        gap: 40px;
+        align-items: end;
+      }
+
+      .section-head h2 {
+        max-width: 940px;
+        margin: 0;
+        font: 400 clamp(48px, 6.4vw, 100px)/0.9 var(--token-font-display), Georgia, serif;
+        letter-spacing: -0.065em;
+        text-transform: uppercase;
+      }
+
+      .section-head p {
+        margin: 0;
+        font-size: 16px;
+        line-height: 1.55;
+      }
+
+      .tui-frame {
+        margin: 0;
+        padding: clamp(12px, 2vw, 28px);
+        background: rgb(var(--token-color-luck-bg-rgb) / 0.16);
+      }
+
+      .tui-window {
+        position: relative;
+        min-height: 610px;
+        border: 1px solid rgb(var(--token-color-brand-white-rgb) / 0.45);
+        color: var(--text);
+        background: var(--ink);
+        box-shadow: 0 34px 90px rgb(var(--token-color-luck-bg-rgb) / 0.32);
+      }
+
+      .tui-bar {
+        height: 52px;
+        padding: 0 18px;
+        border-bottom: 1px solid var(--line-light);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        color: rgb(var(--token-color-luck-text-rgb) / 0.58);
+        font: 650 10px/1 var(--mono);
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+      }
+
+      .tui-canvas {
+        min-height: 556px;
+        padding: clamp(28px, 5vw, 72px);
+        display: grid;
+        grid-template-columns: 1fr;
+        align-items: center;
+      }
+
+      .terminal-kicker {
+        color: var(--green);
+        font: 700 11px/1 var(--mono);
+        letter-spacing: 0.13em;
+        text-transform: uppercase;
+      }
+
+      .terminal-title {
+        max-width: 760px;
+        margin: 20px 0 30px;
+        color: var(--cream);
+        font: 750 clamp(36px, 5vw, 74px)/0.96 var(--ui);
+        letter-spacing: -0.055em;
+      }
+
+      .terminal-flow {
+        max-width: 680px;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        border-block: 1px solid var(--line-light);
+      }
+
+      .terminal-flow span {
+        padding: 18px 12px 18px 0;
+        color: rgb(var(--token-color-luck-text-rgb) / 0.48);
+        font: 650 10px/1.3 var(--mono);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
+      .terminal-flow .complete {
+        color: var(--green);
+      }
+
+      .terminal-flow .current {
+        color: var(--amber);
+      }
+
+      .tui-frame figcaption {
+        padding: 16px 4px 0;
+        color: rgb(var(--token-color-luck-bg-rgb) / 0.72);
+        font: 650 10px/1.5 var(--mono);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
+      .explain {
+        padding: clamp(82px, 10vw, 170px) var(--page-pad);
+        color: var(--ink);
+        background: var(--cream);
+      }
+
+      .explain .kicker,
+      .challenges .kicker {
+        color: rgb(var(--token-color-teal-rgb));
+      }
+
+      .thesis {
+        display: grid;
+        grid-template-columns: minmax(0, 0.68fr) minmax(320px, 0.32fr);
+        gap: clamp(50px, 9vw, 150px);
+        align-items: start;
+      }
+
+      .thesis h2 {
+        margin: 0;
+        font: 400 clamp(52px, 7vw, 110px)/0.9 var(--token-font-display), Georgia, serif;
+        letter-spacing: -0.065em;
+        text-transform: uppercase;
+      }
+
+      .thesis-copy {
+        padding-top: 12px;
+        font-size: clamp(16px, 1.3vw, 20px);
+        line-height: 1.65;
+      }
+
+      .thesis-copy p {
+        margin: 0 0 24px;
+      }
+
+      .loop {
+        margin-top: clamp(70px, 9vw, 140px);
+        border-top: 2px solid var(--ink);
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+      }
+
+      .loop article {
+        min-height: 260px;
+        padding: 25px 24px 30px 0;
+        border-right: 1px solid var(--line-dark);
+      }
+
+      .loop article + article {
+        padding-left: 24px;
+      }
+
+      .loop article:last-child {
+        border-right: 0;
+      }
+
+      .loop-state {
+        color: rgb(var(--token-color-teal-rgb));
+        font: 700 10px/1 var(--mono);
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+
+      .loop h3 {
+        margin: 50px 0 16px;
+        font-size: clamp(24px, 2.4vw, 38px);
+        line-height: 0.98;
+        letter-spacing: -0.045em;
+      }
+
+      .loop p {
+        max-width: 290px;
+        margin: 0;
+        color: rgb(var(--token-color-luck-bg-rgb) / 0.68);
+        font-size: 14px;
+        line-height: 1.55;
+      }
+
+      .scoring {
+        padding: clamp(82px, 10vw, 165px) var(--page-pad);
+        background: var(--ink);
+      }
+
+      .scoring-grid {
+        display: grid;
+        grid-template-columns: minmax(280px, 0.36fr) minmax(0, 0.64fr);
+        gap: clamp(50px, 10vw, 160px);
+      }
+
+      .scoring h2 {
+        margin: 0;
+        color: var(--cream);
+        font: 400 clamp(52px, 6vw, 94px)/0.9 var(--token-font-display), Georgia, serif;
+        letter-spacing: -0.065em;
+        text-transform: uppercase;
+      }
+
+      .score-lines {
+        border-top: 1px solid var(--line-light);
+      }
+
+      .score-line {
+        padding: 26px 0;
+        border-bottom: 1px solid var(--line-light);
+        display: grid;
+        grid-template-columns: 170px 1fr;
+        gap: 24px;
+        align-items: baseline;
+      }
+
+      .score-line dt {
+        color: var(--green);
+        font: 700 11px/1.2 var(--mono);
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+      }
+
+      .score-line dd {
+        margin: 0;
+        color: var(--cream);
+        font-size: clamp(19px, 2vw, 30px);
+        line-height: 1.3;
+        letter-spacing: -0.025em;
+      }
+
+      .score-note {
+        margin: 28px 0 0 194px;
+        color: rgb(var(--token-color-luck-text-rgb) / 0.62);
+        font-size: 15px;
+        line-height: 1.6;
+      }
+
+      .challenges {
+        padding: clamp(82px, 10vw, 170px) var(--page-pad);
+        color: var(--ink);
+        background: var(--cream);
+      }
+
+      .challenge-head {
+        max-width: 1080px;
+        margin-bottom: clamp(60px, 8vw, 120px);
+      }
+
+      .challenge-head h2 {
+        margin: 0;
+        font: 400 clamp(54px, 7.5vw, 116px)/0.86 var(--token-font-display), Georgia, serif;
+        letter-spacing: -0.07em;
+        text-transform: uppercase;
+      }
+
+      .challenge-list {
+        border-top: 2px solid var(--ink);
+      }
+
+      .challenge-row {
+        padding: 28px 0;
+        border-bottom: 1px solid var(--line-dark);
+        display: grid;
+        grid-template-columns: 50px minmax(260px, 0.48fr) minmax(300px, 0.52fr);
+        gap: 26px;
+        align-items: start;
+      }
+
+      .challenge-index {
+        color: rgb(var(--token-color-teal-rgb));
+        font: 700 11px/1.4 var(--mono);
+      }
+
+      .challenge-row h3 {
+        margin: 0;
+        font-size: clamp(23px, 2.7vw, 42px);
+        line-height: 1;
+        letter-spacing: -0.045em;
+      }
+
+      .challenge-row p {
+        max-width: 660px;
+        margin: 0;
+        color: rgb(var(--token-color-luck-bg-rgb) / 0.67);
+        font-size: 15px;
+        line-height: 1.6;
+      }
+
+      .arena-status {
+        padding: clamp(82px, 10vw, 160px) var(--page-pad);
+        background: var(--green);
+        color: var(--ink);
+      }
+
+      .status-layout {
+        display: grid;
+        grid-template-columns: minmax(0, 0.72fr) minmax(270px, 0.28fr);
+        gap: clamp(40px, 8vw, 130px);
+        align-items: end;
+      }
+
+      .arena-status h2 {
+        margin: 0;
+        font: 400 clamp(58px, 8vw, 128px)/0.84 var(--token-font-display), Georgia, serif;
+        letter-spacing: -0.075em;
+        text-transform: uppercase;
+      }
+
+      .status-copy {
+        padding-bottom: 10px;
+      }
+
+      .status-copy strong {
+        display: block;
+        margin-bottom: 18px;
+        font: 750 14px/1.2 var(--mono);
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+      }
+
+      .status-copy p {
+        margin: 0;
+        font-size: 16px;
+        line-height: 1.55;
+      }
+
+      footer {
+        min-height: 96px;
+        padding: 0 var(--page-pad);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        color: rgb(var(--token-color-luck-text-rgb) / 0.58);
+        background: var(--ink);
+        font: 650 10px/1.4 var(--mono);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
+      footer .brand {
+        color: var(--cream);
+      }
+
+      @media (max-width: 1000px) {
+        .hero {
+          min-height: auto;
+        }
+
+        .hero-inner {
+          grid-template-columns: 1fr;
+          padding-top: 150px;
+        }
+
+        .hero-art {
+          min-height: 440px;
+        }
+
+        .hero-art svg {
+          width: min(570px, 84vw);
+        }
+
+        .art-label {
+          right: 8%;
+        }
+
+        .section-head,
+        .thesis,
+        .scoring-grid,
+        .status-layout {
+          grid-template-columns: 1fr;
+        }
+
+        .section-head p,
+        .thesis-copy,
+        .status-copy {
+          max-width: 680px;
+        }
+
+        .tui-canvas {
+          grid-template-columns: 1fr;
+        }
+
+        .loop {
+          grid-template-columns: repeat(2, 1fr);
+        }
+
+        .loop article:nth-child(2) {
+          border-right: 0;
+        }
+
+        .loop article:nth-child(3),
+        .loop article:nth-child(4) {
+          border-top: 1px solid var(--line-dark);
+        }
+
+        .loop article:nth-child(3) {
+          padding-left: 0;
+        }
+      }
+
+      @media (max-width: 700px) {
+        .masthead {
+          height: 66px;
+        }
+
+        .nav a:not(:last-child) {
+          display: none;
+        }
+
+        .hero-inner {
+          padding-top: 115px;
+          padding-bottom: 72px;
+        }
+
+        .hero h1 {
+          font-size: clamp(42px, 13vw, 64px);
+          letter-spacing: -0.08em;
+        }
+
+        .hero-facts {
+          align-items: flex-start;
+          flex-direction: column;
+          gap: 9px;
+        }
+
+        .hero-art {
+          min-height: 330px;
+        }
+
+        .art-label {
+          right: 0;
+          bottom: 0;
+        }
+
+        .section-head h2,
+        .thesis h2,
+        .scoring h2,
+        .challenge-head h2,
+        .arena-status h2 {
+          font-size: clamp(40px, 11.5vw, 62px);
+          letter-spacing: -0.06em;
+        }
+
+        .tui-frame {
+          padding: 8px;
+        }
+
+        .tui-window {
+          min-height: 520px;
+        }
+
+        .tui-canvas {
+          min-height: 466px;
+          padding: 26px 20px;
+        }
+
+        .terminal-title {
+          font-size: clamp(34px, 11vw, 50px);
+        }
+
+        .terminal-flow {
+          grid-template-columns: 1fr;
+        }
+
+        .terminal-flow span {
+          padding: 11px 0;
+          border-bottom: 1px solid var(--line-light);
+        }
+
+        .terminal-flow span:last-child {
+          border-bottom: 0;
+        }
+
+        .loop {
+          grid-template-columns: 1fr;
+        }
+
+        .loop article,
+        .loop article + article {
+          min-height: 0;
+          padding: 24px 0 32px;
+          border-top: 0;
+          border-right: 0;
+          border-bottom: 1px solid var(--line-dark);
+        }
+
+        .loop h3 {
+          margin-top: 28px;
+        }
+
+        .score-line {
+          grid-template-columns: 1fr;
+          gap: 10px;
+        }
+
+        .score-note {
+          margin-left: 0;
+        }
+
+        .challenge-row {
+          grid-template-columns: 34px 1fr;
+        }
+
+        .challenge-row p {
+          grid-column: 2;
+        }
+
+        footer {
+          align-items: flex-start;
+          flex-direction: column;
+          justify-content: center;
+          gap: 10px;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <a class="skip-link" href="#content">Zum Inhalt springen</a>
+
+    <header class="masthead">
+      <a class="brand" href="/" aria-label="LuckHack Startseite">
+        LUCK<span class="brand-slash">/</span>HACK
+      </a>
+      <nav class="nav" aria-label="Seitennavigation">
+        <a href="#spiel">Das Spiel</a>
+        <a href="#challenges">Challenges</a>
+        <a href="#arena">Arena</a>
+      </nav>
+    </header>
+
+    <main id="content">
+      <section class="hero">
+        <div class="hero-inner">
+          <div>
+            <p class="kicker">Für Studierende an Schweizer Hochschulen</p>
+            <h1>Die Regel bleibt <em>verborgen.</em> Du entscheidest.</h1>
+            <p class="hero-intro">
+              LuckHack ist ein Statistikturnier im Terminal. Du beobachtest eine
+              simulierte Ökonomie, formulierst Prognosen und setzt ein knappes
+              Budget ein. Gute Modelle gewinnen. Aktionismus kostet Punkte.
+            </p>
+            <div class="hero-actions">
+              <a class="button" href="#spiel">Challenge verstehen</a>
+              <a class="button secondary" href="#arena">Arena-Status</a>
+            </div>
+            <div class="hero-facts">
+              <span>CHF 1500 Stipendium pro Semester</span>
+              <span>Vollständig automatisch bewertet</span>
+            </div>
+          </div>
+
+          <div class="hero-art" aria-hidden="true">
+            <svg viewBox="0 0 620 690">
+              <path class="contour" d="M74 465C-16 349 30 147 204 91c160-52 323 32 352 186 29 157-94 306-248 325C213 614 135 544 74 465Z" />
+              <path class="contour" d="M114 447C47 354 77 189 217 137c130-48 268 21 292 148 25 130-75 251-200 268-77 10-146-48-195-106Z" />
+              <path class="contour" d="M158 420c-43-64-27-178 69-222 93-43 198 3 218 93 20 92-47 181-137 197-61 10-115-28-150-68Z" />
+              <path class="distribution" d="M77 505c69 0 84-219 171-219s102 219 172 219 77-91 126-91" />
+              <path class="interval" d="M178 232h148m-148-15v30m148-30v30" />
+              <circle class="sample dim" cx="112" cy="475" r="5" />
+              <circle class="sample" cx="172" cy="401" r="6" />
+              <circle class="sample" cx="225" cy="319" r="6" />
+              <circle class="sample" cx="274" cy="297" r="6" />
+              <circle class="sample" cx="330" cy="357" r="6" />
+              <circle class="sample dim" cx="389" cy="461" r="5" />
+              <circle class="outlier" cx="506" cy="178" r="10" />
+            </svg>
+            <p class="art-label"><strong>Das Problem</strong>Ein Ergebnis fällt aus deinem Modell. Zufall oder verborgene Regel?</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="demo" aria-labelledby="demo-title">
+        <div class="section-inner">
+          <div class="section-head">
+            <h2 id="demo-title">Das Spiel lebt im Terminal.</h2>
+            <p>
+              Das TUI zeigt Budget, Prognosen, Ergebnisse und das unveränderliche
+              Aktionslog. Alle Eingaben laufen über dieselbe SSH-Verbindung.
+            </p>
+          </div>
+
+          <figure class="tui-frame">
+            <div class="tui-window">
+              <div class="tui-bar">
+                <span>LuckHack TUI</span>
+                <span>GIF placeholder</span>
+              </div>
+              <div class="tui-canvas">
+                <div>
+                  <span class="terminal-kicker">Rule Detective</span>
+                  <h3 class="terminal-title">Welche Regel erzeugt diese Punkte?</h3>
+                  <div class="terminal-flow" aria-label="Spielphasen">
+                    <span class="complete">Forecast abgeschlossen</span>
+                    <span class="current">Action läuft</span>
+                    <span>Settlement folgt</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <figcaption>
+              Die Aufnahme soll einen vollständigen Zyklus zeigen: Prognose, Aktion, Settlement und neues Ergebnis.
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="explain" id="spiel" aria-labelledby="spiel-title">
+        <div class="section-inner">
+          <p class="kicker">Was du tatsächlich spielst</p>
+          <div class="thesis">
+            <h2 id="spiel-title">Eine Black Box zahlt aus. Du musst herausfinden, warum.</h2>
+            <div class="thesis-copy">
+              <p>
+                Mehrere simulierte Protokolle verteilen feste Punktepools. Ihre
+                Regeln enthalten unbekannte Gewichte, Schwellenwerte, Zeitfenster
+                und nichtlineare Effekte.
+              </p>
+              <p>
+                Du kannst Experimente ausführen und begrenzte Hinweise kaufen.
+                Beides kostet Budget. Vor jeder Aktionsphase legst du eine
+                probabilistische Prognose fest. Danach zeigt das Settlement,
+                wo dein Modell richtig lag und wo nicht.
+              </p>
+            </div>
+          </div>
+
+          <div class="loop" aria-label="Spielablauf">
+            <article>
+              <span class="loop-state">Beobachten</span>
+              <h3>Daten statt Dokumentation.</h3>
+              <p>Du siehst Aktionen und Auszahlungen, aber nicht die Regel dahinter.</p>
+            </article>
+            <article>
+              <span class="loop-state">Prognostizieren</span>
+              <h3>Unsicherheit gehört in die Abgabe.</h3>
+              <p>Du reichst Erwartungswerte und Streuung ein, bevor du handelst.</p>
+            </article>
+            <article>
+              <span class="loop-state">Handeln</span>
+              <h3>Information hat einen Preis.</h3>
+              <p>Experimente, Abfragen und Aktionen verbrauchen ein festes Budget.</p>
+            </article>
+            <article>
+              <span class="loop-state">Prüfen</span>
+              <h3>Das Modell muss neue Fälle überstehen.</h3>
+              <p>Holdouts und Regeländerungen bestrafen Strategien, die nur die Vergangenheit erklären.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="scoring" aria-labelledby="scoring-title">
+        <div class="section-inner scoring-grid">
+          <div>
+            <p class="kicker">Automatische Wertung</p>
+            <h2 id="scoring-title">Brute Force verliert.</h2>
+          </div>
+          <div>
+            <dl class="score-lines">
+              <div class="score-line">
+                <dt>GameScore</dt>
+                <dd>Punkte minus Kosten und Risiko.</dd>
+              </div>
+              <div class="score-line">
+                <dt>ForecastScore</dt>
+                <dd>Belohnt kalibrierte, präzise Prognosen.</dd>
+              </div>
+              <div class="score-line">
+                <dt>Gesamtwertung</dt>
+                <dd>Spielerfolg plus Prognosequalität.</dd>
+              </div>
+            </dl>
+            <p class="score-note">
+              Es gibt keine Jury und keine Präsentation. Aktionen und Prognosen
+              sind die Abgabe. Ein append-only Log macht jede Wertung prüfbar.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="challenges" id="challenges" aria-labelledby="challenges-title">
+        <div class="section-inner">
+          <div class="challenge-head">
+            <p class="kicker">Der Parcours</p>
+            <h2 id="challenges-title">Fünf Arten, ein Modell zu brechen.</h2>
+          </div>
+
+          <div class="challenge-list">
+            <article class="challenge-row">
+              <span class="challenge-index">01</span>
+              <h3 lang="en">Black-Box League</h3>
+              <p>Verteile ein knappes Budget auf unbekannte Systeme und maximiere deinen Anteil an festen Punktepools.</p>
+            </article>
+            <article class="challenge-row">
+              <span class="challenge-index">02</span>
+              <h3 lang="en">Rule Detective</h3>
+              <p>Plane günstige Experimente, vergleiche Hypothesen und identifiziere Gewichte, Schwellen und Zeitfenster.</p>
+            </article>
+            <article class="challenge-row">
+              <span class="challenge-index">03</span>
+              <h3 lang="en">Agent Arena</h3>
+              <p>Baue einen Agenten, der in versiegelten Episoden mit neuen Regeln zuverlässig entscheidet.</p>
+            </article>
+            <article class="challenge-row">
+              <span class="challenge-index">04</span>
+              <h3 lang="en">Historical Forensics</h3>
+              <p>Prognostiziere zurückgehaltene Ergebnisse aus realen historischen Daten, inklusive ehrlicher Unsicherheit.</p>
+            </article>
+            <article class="challenge-row">
+              <span class="challenge-index">05</span>
+              <h3 lang="en">Mechanism Foundry</h3>
+              <p>Entwirf selbst eine Verteilungsregel. Der Simulator prüft, ob normale Nutzer oder Bots davon profitieren.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="arena-status" id="arena" aria-labelledby="arena-title">
+        <div class="section-inner status-layout">
+          <h2 id="arena-title">Die Arena ist noch geschlossen.</h2>
+          <div class="status-copy">
+            <strong>Vor dem Start</strong>
+            <p>
+              Sobald die erste Challenge läuft, stehen hier Phase und Fortschritt.
+              Die Rangliste erscheint erst nach dem ersten Settlement.
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <a class="brand" href="/">LUCK<span class="brand-slash">/</span>HACK</a>
+      <span>Statistik-Stipendium für Schweizer Studierende</span>
+    </footer>
+  </body>
+</html>
