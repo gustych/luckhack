@@ -250,9 +250,8 @@
         border-bottom: 1px solid var(--line);
       }
 
-      .campaign-step a {
+      .step-copy {
         display: block;
-        text-decoration: none;
       }
 
       .step-label,
@@ -279,7 +278,7 @@
         font: 500 12px/1.5 var(--mono);
       }
 
-      .campaign-step a[aria-current="step"] h3 {
+      .step-copy[aria-current="step"] h3 {
         color: var(--green);
       }
 
@@ -672,7 +671,7 @@
           padding: 24px 0;
         }
 
-        .campaign-step a[aria-current="step"] h3 {
+        .step-copy[aria-current="step"] h3 {
           color: var(--cream);
         }
 
@@ -774,35 +773,35 @@
           <div class="campaign-layout">
             <ol class="campaign-rail" aria-label="Kampagnenverlauf">
               <li class="campaign-step" id="stage-signal" data-stage="signal">
-                <a href="#board-signal" aria-current="step">
+                <div class="step-copy" aria-current="step">
                   <span class="step-label">01 · Signal Hunt</span>
                   <h3>Jage das Signal, bevor dein Budget weg ist.</h3>
                   <p>Du erhältst zwölf private Beobachtungen und höchstens zwanzig Proben. Entscheide, was du testest. Dann legst du für vier verdeckte Auszahlungen Erwartungswert und Unsicherheit fest. Enge Prognosen können viel gewinnen. Falsche Sicherheit kostet.</p>
                   <p class="step-summary">12 Beobachtungen · 20 Proben · 4 versiegelte Prognosen</p>
-                </a>
+                </div>
               </li>
               <li class="campaign-step" id="stage-pool" data-stage="pool">
-                <a href="#board-pool">
+                <div class="step-copy">
                   <span class="step-label">02 · Pool Rush</span>
                   <h3>Alle wollen denselben Pool.</h3>
                   <p>Vier Protokolle zahlen feste Punktepools aus. Du kennst einen privaten Hinweis. Von den anderen Teams siehst du nur verzögerte Aktivität, nie ihre Beträge. Setze dein restliches Budget dort ein, wo du den besten Anteil nach Kosten erwartest.</p>
                   <p class="step-summary">4 Punktepools · verdeckte Einsätze · gemeinsames Settlement</p>
-                </a>
+                </div>
               </li>
               <li class="campaign-step" id="stage-shift" data-stage="shift">
-                <a href="#board-shift">
+                <div class="step-copy">
                   <span class="step-label">03 · Rule Shift</span>
                   <h3>Die Black Box bricht ihr Muster.</h3>
                   <p>Eine Regel ändert sich. Dein Team erhält ein verrauschtes Warnsignal. Ist es echt oder eine falsche Spur? Halte an deinem Modell fest oder stelle um. Daten, Budget und Punkte werden nicht zurückgesetzt.</p>
                   <p class="step-summary">1 geheime Änderung · 1 letzte Prognose · kein Reset</p>
-                </a>
+                </div>
               </li>
               <li class="campaign-step" id="stage-settlement" data-stage="settlement">
-                <a href="#board-settlement">
+                <div class="step-copy">
                   <span class="step-label">Finale</span>
                   <h3>Dann wird alles aufgedeckt.</h3>
                   <p>Das Settlement zeigt die verborgene Regel, die Aktionen der anderen Teams und jeden Teil eures Scores.</p>
-                </a>
+                </div>
               </li>
             </ol>
 
@@ -1006,10 +1005,10 @@
 
         const activate = (stage) => {
           steps.forEach((step) => {
-            const link = step.querySelector("a");
-            if (!link) return;
-            if (step.dataset.stage === stage) link.setAttribute("aria-current", "step");
-            else link.removeAttribute("aria-current");
+            const marker = step.querySelector(".step-copy");
+            if (!marker) return;
+            if (step.dataset.stage === stage) marker.setAttribute("aria-current", "step");
+            else marker.removeAttribute("aria-current");
           });
           boards.forEach((board) => board.classList.toggle("is-active", board.dataset.board === stage));
         };
