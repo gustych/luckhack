@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#060a07" />
     <meta
       name="description"
-      content="LuckHack ist ein Statistikturnier im Terminal. Prognosen abgeben, Budget einsetzen, automatisch bewertet werden."
+      content="Vier Protokolle, drei Runden und eine verborgene Regel. LuckHack ist eine 90-minütige Statistik-Kampagne im Terminal."
     />
     <title>LuckHack Arena</title>
     <link rel="icon" href="data:," />
@@ -272,6 +272,11 @@
         margin-top: 14px;
         color: var(--muted);
         font-size: 15px;
+      }
+
+      .campaign-step .step-summary {
+        color: var(--green);
+        font: 500 12px/1.5 var(--mono);
       }
 
       .campaign-step a[aria-current="step"] h3 {
@@ -738,11 +743,11 @@
       <section class="hero" aria-labelledby="hero-title">
         <div class="inner hero-inner">
           <p class="kicker">Statistikturnier für Studierende an Schweizer Hochschulen</p>
-          <h1 id="hero-title">Prognosen abgeben, unter Unsicherheit entscheiden</h1>
+          <h1 id="hero-title">90 Minuten gegen eine Black Box</h1>
           <p class="hero-intro">
-            LuckHack läuft komplett im Terminal. Du beobachtest eine simulierte
-            Ökonomie, gibst Prognosen ab und setzt ein knappes Budget ein. Die
-            Wertung erfolgt automatisch.
+            Vier Protokolle verteilen Punkte nach Regeln, die du nicht kennst.
+            Sammle Daten, lege deine Prognosen fest und entscheide, wo du dein
+            Budget riskierst.
           </p>
           <div class="hero-actions">
             <a class="button" href="#demo">Demo ansehen</a>
@@ -750,7 +755,7 @@
           </div>
           <div class="hero-facts">
             <span>CHF 1&thinsp;500 Stipendium pro Semester</span>
-            <span>Vollständig automatisch bewertet</span>
+            <span>4 Protokolle · 3 Runden · kein Reset</span>
           </div>
         </div>
       </section>
@@ -758,10 +763,11 @@
       <section class="demo" id="demo" aria-labelledby="demo-title">
         <div class="inner">
           <div class="section-head">
-            <h2 id="demo-title">Eine Kampagne, vier Zustände</h2>
+            <h2 id="demo-title">Vier Protokolle. Drei Runden. Eine Regel, die nicht stillhält.</h2>
             <p>
-              Die Beispielrunde zeigt, welche Informationen dein Team erhält
-              und welche Entscheidungen bis zum Settlement offenbleiben.
+              Du startest mit privaten Daten und einem festen Budget. Jede Frage
+              kostet. Jede Prognose wird versiegelt. Die anderen Teams kämpfen
+              um dieselben Punktepools. In der letzten Runde ändert sich eine Regel.
             </p>
           </div>
 
@@ -770,29 +776,32 @@
               <li class="campaign-step" id="stage-signal" data-stage="signal">
                 <a href="#board-signal" aria-current="step">
                   <span class="step-label">01 · Signal Hunt</span>
-                  <h3>Beobachten und testen</h3>
-                  <p>Private Daten, begrenzte Proben und vier versiegelte Prognosen.</p>
+                  <h3>Jage das Signal, bevor dein Budget weg ist.</h3>
+                  <p>Du erhältst zwölf private Beobachtungen und höchstens zwanzig Proben. Entscheide, was du testest. Dann legst du für vier verdeckte Auszahlungen Erwartungswert und Unsicherheit fest. Enge Prognosen können viel gewinnen. Falsche Sicherheit kostet.</p>
+                  <p class="step-summary">12 Beobachtungen · 20 Proben · 4 versiegelte Prognosen</p>
                 </a>
               </li>
               <li class="campaign-step" id="stage-pool" data-stage="pool">
                 <a href="#board-pool">
                   <span class="step-label">02 · Pool Rush</span>
-                  <h3>Gegen verdeckte Züge spielen</h3>
-                  <p>Vier feste Punktepools, sichtbarer Druck und unbekannte Beträge.</p>
+                  <h3>Alle wollen denselben Pool.</h3>
+                  <p>Vier Protokolle zahlen feste Punktepools aus. Du kennst einen privaten Hinweis. Von den anderen Teams siehst du nur verzögerte Aktivität, nie ihre Beträge. Setze dein restliches Budget dort ein, wo du den besten Anteil nach Kosten erwartest.</p>
+                  <p class="step-summary">4 Punktepools · verdeckte Einsätze · gemeinsames Settlement</p>
                 </a>
               </li>
               <li class="campaign-step" id="stage-shift" data-stage="shift">
                 <a href="#board-shift">
                   <span class="step-label">03 · Rule Shift</span>
-                  <h3>Halten oder umstellen</h3>
-                  <p>Ein privates Warnsignal weist auf eine mögliche Regeländerung hin.</p>
+                  <h3>Die Black Box bricht ihr Muster.</h3>
+                  <p>Eine Regel ändert sich. Dein Team erhält ein verrauschtes Warnsignal. Ist es echt oder eine falsche Spur? Halte an deinem Modell fest oder stelle um. Daten, Budget und Punkte werden nicht zurückgesetzt.</p>
+                  <p class="step-summary">1 geheime Änderung · 1 letzte Prognose · kein Reset</p>
                 </a>
               </li>
               <li class="campaign-step" id="stage-settlement" data-stage="settlement">
                 <a href="#board-settlement">
                   <span class="step-label">Finale</span>
-                  <h3>Settlement</h3>
-                  <p>Die Arena deckt Prognosen, Poolanteile, Kosten und Risiko auf.</p>
+                  <h3>Dann wird alles aufgedeckt.</h3>
+                  <p>Das Settlement zeigt die verborgene Regel, die Aktionen der anderen Teams und jeden Teil eures Scores.</p>
                 </a>
               </li>
             </ol>
@@ -809,7 +818,7 @@
                     <div class="board-head">
                       <div>
                         <span class="board-label">01 · Signal Hunt</span>
-                        <h3 id="board-signal-title">Was belohnt die Black Box?</h3>
+                        <h3 id="board-signal-title">Jage das Signal</h3>
                       </div>
                       <span class="board-progress">3 / 4 versiegelt</span>
                     </div>
@@ -849,7 +858,7 @@
                     <div class="board-head">
                       <div>
                         <span class="board-label">02 · Pool Rush</span>
-                        <h3 id="board-pool-title">Wo setzt du dein Budget ein?</h3>
+                        <h3 id="board-pool-title">Alle wollen denselben Pool</h3>
                       </div>
                       <span class="board-progress">Beträge verdeckt</span>
                     </div>
@@ -885,7 +894,7 @@
                     <div class="board-head">
                       <div>
                         <span class="board-label">03 · Rule Shift</span>
-                        <h3 id="board-shift-title">Glaubst du dem Signal?</h3>
+                        <h3 id="board-shift-title">Halten oder umstellen?</h3>
                       </div>
                       <span class="board-progress">1 Regel geändert</span>
                     </div>
@@ -914,7 +923,7 @@
                     <div class="board-head">
                       <div>
                         <span class="board-label">Finale</span>
-                        <h3 id="board-settlement-title">Alles wird aufgedeckt</h3>
+                        <h3 id="board-settlement-title">Dann wird alles aufgedeckt</h3>
                       </div>
                       <span class="board-progress">Settlement</span>
                     </div>
@@ -942,27 +951,31 @@
       <section class="scoring" id="wertung" aria-labelledby="scoring-title">
         <div class="inner scoring-grid">
           <div>
-            <h2 id="scoring-title">Wertung und Fairness</h2>
+            <h2 id="scoring-title">Bring deine AI mit. Sie muss trotzdem spielen.</h2>
             <p class="scoring-copy">
-              Es gibt keine Jury und keine Präsentation. Aktionen und Prognosen
-              sind die Abgabe, ein append-only Log macht jede Wertung prüfbar.
+              Die AI darf eure Daten auswerten und Züge vorschlagen. Den geheimen
+              Seed, fremde Einsätze und kommende Ergebnisse sieht sie nicht. Es
+              gibt keine statische Lösung, die man nachschlagen oder aus dem
+              öffentlichen Code kopieren kann. Alle Teams erhalten gleich viele
+              private Daten und Signale derselben Qualität.
             </p>
           </div>
           <div>
             <dl class="score-lines">
               <div class="score-line">
-                <dt>GameScore</dt>
-                <dd>Punkte minus Kosten und Risiko.</dd>
+                <dt>Poolpunkte</dt>
+                <dd>Dein Anteil an den vier festen Punktepools.</dd>
               </div>
               <div class="score-line">
-                <dt>ForecastScore</dt>
-                <dd>Belohnt kalibrierte, präzise Prognosen.</dd>
+                <dt>Prognosepunkte</dt>
+                <dd>Belohnen genaue Prognosen und ehrliche Unsicherheit.</dd>
               </div>
               <div class="score-line">
-                <dt>Gesamtwertung</dt>
-                <dd>Spielerfolg plus Prognosequalität.</dd>
+                <dt>Kosten und Risiko</dt>
+                <dd>Proben, Aktionen und übertriebene Sicherheit werden abgezogen.</dd>
               </div>
             </dl>
+            <p class="score-note">Keine Jury. Keine Präsentation. Jede Entscheidung landet im Audit-Log.</p>
           </div>
         </div>
       </section>
