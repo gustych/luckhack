@@ -1,5 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import { neon } from "@neondatabase/serverless";
+import { db } from "../../lib/db";
 
 const BLOCKLIST = new Set([
   "gmail.com", "hotmail.com", "yahoo.com", "outlook.com",
@@ -57,7 +57,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(400).json({ error: "Use your university email (e.g. name@students.uzh.ch)" });
   }
 
-  const sql = neon(process.env.DATABASE_URL!);
+  const sql = db();
 
   await sql`
     CREATE TABLE IF NOT EXISTS waitlist (

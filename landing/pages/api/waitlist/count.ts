@@ -1,12 +1,12 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import { neon } from "@neondatabase/serverless";
+import { db } from "../../../lib/db";
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== "GET") {
     return res.status(405).json({ error: "Method not allowed" });
   }
 
-  const sql = neon(process.env.DATABASE_URL!);
+  const sql = db();
 
   await sql`
     CREATE TABLE IF NOT EXISTS waitlist (
